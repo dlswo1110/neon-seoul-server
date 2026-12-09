@@ -402,8 +402,7 @@ body.touch #lockHint{display:none}
 
 <script>
 // 공용 서버 연결: claude 채널 대신 같은 서버의 /ws 웹소켓을 쓴다. (게임 코드가 쓰는 room 모양 그대로)
-window.__wsRoom = () => new Promise((resolve) => {
-  const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+window.__wsRoomMake = (url) => new Promise((resolve) => {
   let ws = null, me = null, open = false, counts = [], cur = null, resolved = false;
   const lobbyPeerFns = [], connFns = new Set();
   const send = (o) => { if (open) { try { ws.send(JSON.stringify(o)); } catch (e) {} } };
@@ -495,6 +494,8 @@ window.__wsRoom = () => new Promise((resolve) => {
   }
   connect();
 });
+
+if (typeof location !== 'undefined' && /onrender\.com$|^localhost|^127\./.test(location.hostname)) window.__wsRoom = () => window.__wsRoomMake((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
 
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -5442,14 +5443,14 @@ function chButtons(el, onPick) {
 }
 function renderTitleCh() {
   const el = $('titleCh'); if (!el) return;
-  if (!net.lobby) { el.hidden = true; return; }
+  if (!net.lobby) { el.hidden = !net.trying; if (net.trying) $('titleChBtns').textContent = '온라인 서버에 연결하는 중… (서버가 자고 있으면 1분쯤 걸려요)'; return; }
   el.hidden = false; chButtons($('titleChBtns'), (n) => { net.want = n; try { localStorage.setItem('neonseoul-ch', n); } catch (e) {} renderTitleCh(); });
 }
 function renderNetPanel() {
   if (!netPanelOpen) return;
   const off = !net.lobby;
   $('netOff').hidden = !off; $('netOn').hidden = off;
-  if (off) return;
+  if (off) { $('netOff').firstElementChild.textContent = net.trying ? '온라인 서버에 연결하는 중이다. 서버가 자고 있으면 깨어나는 데 1분쯤 걸린다.' : '지금은 온라인에 연결할 수 없다. 혼자서 계속 플레이할 수 있다.'; return; }
   chButtons($('netChBtns'), (n) => joinChannel(n));
   const list = $('netList'); list.textContent = '';
   const me = document.createElement('li'); me.textContent = (net.nick || '나') + ' (나)'; me.style.color = myCoat; list.appendChild(me);
@@ -5471,8 +5472,12 @@ function warpTo(r) {
   const a = Math.random() * TAU; player.pos.set(r.x + Math.sin(a) * 3.5, r.z + Math.cos(a) * 3.5); resolveCircle(player.pos, 0.5);
   camT.set(player.pos.x, 0, player.pos.y); toggleNetPanel(false); sysChat(remoteName(r) + ' 님 옆으로 왔다.');
 }
+const PUBLIC_WS = 'wss://neon-seoul.onrender.com/ws';
 function netStatus() {
   const el = $('netTag'); if (!el) return;
+  const tb = $('tbNet');
+  if (tb) tb.textContent = !net.lobby ? (net.trying ? '채널 연결 중…' : '채널 (혼자)') : !net.ch ? '채널 고르기' : `채널 ${net.ch} · ${remotes.size + 1}명`;
+  if (!net.lobby && net.trying) { el.textContent = '온라인 연결 중…'; el.className = 'off'; return; }
   if (!net.lobby) { el.textContent = '혼자 하기'; el.className = 'off'; return; }
   if (!net.ch) { el.textContent = '혼자 하기 · O 채널'; el.className = 'off'; return; }
   const n = remotes.size + 1, ok = net.r && net.r.connected();
@@ -5488,12 +5493,20 @@ function netStatus() {
     try { net.user = await cl.use('user'); } catch (e) {}
     try { room = await cl.use('room'); } catch (e) {}
   }
+  if (!room && window.__wsRoomMake) {   // 이 화면에서 채널 기능을 못 쓰면 공용 서버(Render)로 붙는다
+    net.trying = true; netStatus(); renderNetPanel(); renderTitleCh();
+    for (let k = 0; k < 4 && !room; k++) {   // 무료 서버가 잠들어 있으면 깨어나는 데 1분쯤 걸린다
+      try { room = await Promise.race([window.__wsRoomMake(PUBLIC_WS), new Promise(r => setTimeout(() => r(null), 25000))]); } catch (e) {}
+      if (!room) await new Promise(r => setTimeout(r, 4000));
+    }
+    net.trying = false;
+  }
   if (!room) { netStatus(); renderNetPanel(); return; }
   net.lobby = room;
   room.onPeers((ch) => {
     const c = new Array(NET_CH + 1).fill(0);
     for (const p of ch.peers) { const n = p.presence && p.presence.ch; if (Number.isInteger(n) && n >= 1 && n <= NET_CH) c[n]++; }
-    net.counts = c; renderTitleCh(); renderNetPanel();
+    net.counts = c; renderTitleCh(); renderNetPanel(); netStatus();
   }, () => { net.lobby = null; renderTitleCh(); netStatus(); });
   room.presence({ ch: 0 }).catch(() => {});
   renderTitleCh(); netStatus();
