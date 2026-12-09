@@ -318,6 +318,7 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
       <b>E 길게</b> 조수석에 타기 · 차 안에서 길게 누르면 자리 바꾸기 (친구 차에 같이 타기)<br>
       한강 선착장(지도 '배')에서 <b>보트</b>를 탈 수 있다. 물가에 바짝 대고 E로 내린다.<br>
       식당 앞에서 <b>E</b>: 안으로 들어가 걸어 다니다 빈자리에 앉아 주문하고 먹는다.<br>
+      랜드마크 앞 금색 고리에서 <b>E</b>: 경복궁·N서울타워·숭례문·DDP·서울스카이·63빌딩 안을 구경한다.<br>
       건물 벽 앞에서 <b>E</b>: 건물 안(아파트·로비)에 들어간다. 한강에 걸어 들어가면 <b>헤엄</b>친다.<br>
       수배 별은 범죄가 쌓일수록 천천히 오른다: 2개 오토바이 · 3개 특공대·장갑차 · 4개 헬기 · 5개 군인·전차<br>
       길고양이 옆에서 <b>E</b>: 쓰다듬기<br>
@@ -3226,7 +3227,7 @@ function spawnUnit(t, tp) {
   const c = createCar(t, col, 0, 0, 0); c.driver = 'police'; c.chase = true; c.unit = t;
   c.crew = { police: wanted >= 2 ? 2 : 1, policebike: 1, armored: 3, armytruck: 3, tank: 0 }[t];
   c.crewKind = { armored: 'swat', armytruck: 'army' }[t] || 'police';
-  if (t === 'armored') c.health = 500; else if (t === 'armytruck') c.health = 320; else if (t === 'tank') { c.health = 1400; c.fireCD = 3; }
+  if (t === 'armored') c.health = 500; else if (t === 'armytruck') c.health = 320; else if (t === 'tank') { c.health = 1400; c.fireCD = 3; } else if (t === 'policebike') c.health = 100;
   placeOnSegment(c, a, b, B / 2);
 }
 // ---- 경찰 헬기 (별 4개부터): 머리 위를 돌며 탐조등을 비추고 기관총을 쏜다
@@ -3846,7 +3847,7 @@ function deployCops(car) {
   for (let k = 0; k < n; k++) {
     const side = k === 0 ? 1 : -1;
     const kind = car.crewKind || 'police';
-    const c = { mesh: makeCop(kind), kind, pos: new V2(car.pos.x + lx * (car.big ? 2.8 : 2.3) * (k % 2 ? -1 : 1), car.pos.y + lz * (car.big ? 2.8 : 2.3) * (k % 2 ? -1 : 1) - (k > 1 ? 2 : 0)), vel: new V2(), h: car.h, hp: kind === 'swat' ? 110 : kind === 'army' ? 140 : 50,
+    const c = { mesh: makeCop(kind), kind, pos: new V2(car.pos.x + lx * (car.big ? 2.8 : 2.3) * (k % 2 ? -1 : 1), car.pos.y + lz * (car.big ? 2.8 : 2.3) * (k % 2 ? -1 : 1) - (k > 1 ? 2 : 0)), vel: new V2(), h: car.h, hp: kind === 'army' ? 140 : 50,
       state: 'chase', car, shootCD: rnd(0.5, 1.2), phase: rnd(0, 6), t: 0, y: 0, vy: 0, aim: false };
     resolveCircle(c.pos, 0.45);
     cops.push(c);
@@ -3897,7 +3898,7 @@ function copShoot(c, tp, dist) {
   puff('spark', mx, 1.5, mz, 2, 1, 1, 0.25, 0.1);
   const moving = player.inCar ? Math.abs(player.inCar.fs) * 0.02 : player.moving * 0.18;
   const hit = Math.random() < clamp(0.78 - dist * 0.02 - moving, 0.15, 0.8);
-  const dmg = c.kind === 'army' ? (player.inCar ? 5 : 10) : c.kind === 'swat' ? (player.inCar ? 4 : 6) : (player.inCar ? 3 : 7);
+  const dmg = c.kind === 'army' ? (player.inCar ? 5 : 10) : (player.inCar ? 3 : 7);
   if (hit) { tracer(mx, mz, tp.x, tp.y); hurtPlayer(dmg, true); }
   else tracer(mx, mz, tp.x + rnd(-3, 3), tp.y + rnd(-3, 3));
   sfxAt(c.kind === 'army' || c.kind === 'swat' ? 'rifle' : 'shot', c.pos.x, c.pos.y, 1, 100);
@@ -3930,11 +3931,11 @@ function updateCops(dt) {
     c.aim = false;
     if (c.state === 'chase') {
       const los = dist < 32 && hasLOS(c.pos.x, c.pos.y, tp.x, tp.y);
-      const range = c.kind === 'police' || !c.kind ? 24 : 30;
+      const range = c.kind === 'army' ? 30 : 24;
       if (wanted >= 2 && los && dist < range && !player.swim) {
         c.aim = true; c.h = Math.atan2(dx, dz);
         c.shootCD -= dt;
-        if (c.shootCD <= 0 && state === 'play') { c.shootCD = c.kind === 'swat' ? rnd(0.28, 0.5) : c.kind === 'army' ? rnd(0.5, 0.85) : rnd(0.75, 1.35); copShoot(c, tp, dist); }
+        if (c.shootCD <= 0 && state === 'play') { c.shootCD = c.kind === 'army' ? rnd(0.5, 0.85) : rnd(0.75, 1.35); copShoot(c, tp, dist); }
         if (dist > 13) { tx = tp.x; tz = tp.y; sp = 2.4; }
       } else if (dist > 1.6) { tx = tp.x; tz = tp.y; sp = 6.6; }
     } else if (c.state === 'return' && c.car) {
@@ -4564,6 +4565,17 @@ function inSwimZone(x, z) {
   return true;
 }
 let swimSplashT = 0;
+// ---- 랜드마크 입구 (금색 고리)
+const LM_GATES = LAYOUT.landmarks.map(lm => ({ key: lm.key, label: lm.label, x: lm.cx, z: lm.z1 + 2.2 }));
+for (const g of LM_GATES) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.8, fog: false }));
+  m.position.set(g.x, groundY(g.x, g.z) + 0.07, g.z); scene.add(m); g.ring = m;
+}
+function nearLandmarkGate() {
+  if (!onFoot() || player.swim) return null;
+  for (const g of LM_GATES) if (Math.hypot(g.x - player.pos.x, g.z - player.pos.y) < 2.6) return g;
+  return null;
+}
 function buildingAhead() {   // 바라보는 앞에 들어갈 수 있는 건물이 있나
   if (!onFoot() || player.swim || player.act) return null;
   const fx = Math.sin(player.h), fz = Math.cos(player.h);
@@ -4642,8 +4654,8 @@ function updatePlayerFoot(dt, ix, iz, run) {
   // hints
   let near = false;
   for (const c of cars) if (c.alive && c.burnT <= 0 && Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y) < 4.2) { near = c; break; }
-  const sh = nearShop(), cat = !sh && nearestCat(1.7), bld = !sh && !near && !cat && buildingAhead();
-  setText(hud.hint, 'hint', sh ? `E: ${sh.title} 들어가기` : cat ? 'E: 고양이 쓰다듬기' : near ? (isTouch ? '탑승 버튼: 차 타기' : 'E: 차 타기') : bld ? `E: ${bld.label} 들어가기` : '');
+  const sh = nearShop(), lmg = !sh && nearLandmarkGate(), cat = !sh && !lmg && nearestCat(1.7), bld = !sh && !lmg && !near && !cat && buildingAhead();
+  setText(hud.hint, 'hint', sh ? `E: ${sh.title} 들어가기` : lmg ? `E: ${lmg.label} 들어가서 구경하기` : cat ? 'E: 고양이 쓰다듬기' : near ? (isTouch ? '탑승 버튼: 차 타기' : 'E: 차 타기') : bld ? `E: ${bld.label} 들어가기` : '');
 }
 
 // ============ Peds ============
@@ -4769,7 +4781,7 @@ function updateBullets(dt) {
       for (const c of cars) {
         if (!c.alive || c === player.inCar || (player.seat && c === player.seat.car && b.owner === 'player')) continue;
         const dx = b.x - c.pos.x, dz = b.z - c.pos.y; if (dx * dx + dz * dz > (c.big ? 30 : 6.5)) continue;
-        c.health -= b.dmg * 0.28; puff('spark', b.x, 1.2, b.z, 3, 3, 3, 0.2, 0.25); dead = true;
+        c.health -= b.dmg * (c.small && c.type !== 'policebike' ? 0.4 : 0.28); puff('spark', b.x, 1.2, b.z, 3, 3, 3, 0.2, 0.25); dead = true;
         if (Math.random() < 0.3) sfxAt('glass', b.x, b.z, 0.8, 50); else sfxAt('clang', b.x, b.z, 0.5, 50);
         if (c.driver === 'npc') { c.cruise = Math.min(c.max, 17); }
         break;
@@ -5349,6 +5361,179 @@ function buildRoom(kind) {
   }
   return room;
 }
+// ============ 랜드마크 체험관 (실제 장소를 참고) ============
+function panoTex(mode, river) {   // 전망대 창밖 풍경
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), rr = mulberry32(mode.length * 31 + (river ? 7 : 0));
+  const sky = mode === 'night' ? ['#0b0c24', '#3a2a6a'] : mode === 'sunset' ? ['#5a3a7a', '#f0a07a'] : ['#6fb2e8', '#dcefff'];
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, sky[0]); gr.addColorStop(0.6, sky[1]); g.fillStyle = gr; g.fillRect(0, 0, 1024, 256);
+  g.fillStyle = mode === 'night' ? '#151a33' : '#6a7a8f';
+  g.beginPath(); g.moveTo(0, 150); for (let x = 0; x <= 1024; x += 32) g.lineTo(x, 110 + Math.sin(x * 0.012) * 22 + rr() * 10); g.lineTo(1024, 256); g.lineTo(0, 256); g.fill();
+  for (let k = 0; k < 160; k++) {
+    const w = 6 + rr() * 22, h = 15 + rr() * 70, x = rr() * 1024, y = 205 - h;
+    g.fillStyle = mode === 'night' ? `rgb(${30 + rr() * 30},${30 + rr() * 30},${55 + rr() * 30})` : `rgb(${150 + rr() * 60},${150 + rr() * 60},${160 + rr() * 60})`; g.fillRect(x, y, w, h);
+    if (mode === 'night') { g.fillStyle = 'rgba(255,220,140,.85)'; for (let n = 0; n < h / 6; n++) if (rr() < 0.5) g.fillRect(x + 1 + rr() * (w - 3), y + 2 + rr() * (h - 4), 2, 2); }
+  }
+  if (river) { g.fillStyle = mode === 'night' ? '#1a2f55' : '#4a8fc4'; g.fillRect(0, 210, 1024, 26); g.fillStyle = mode === 'night' ? 'rgba(255,220,140,.5)' : 'rgba(255,255,255,.5)'; for (let k = 0; k < 60; k++) g.fillRect(rr() * 1024, 212 + rr() * 22, 8 + rr() * 20, 1); }
+  g.fillStyle = mode === 'night' ? '#0a0c18' : '#5a6070'; g.fillRect(0, 236, 1024, 20);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
+}
+function textTex(lines, w, h, bg, fg, font) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((ln, i) => { g.font = (i === 0 ? font : font.replace(/^\d+/, m => Math.round(+m * 0.55))); g.fillText(ln, w / 2, h * (lines.length === 1 ? 0.5 : (i + 0.8) / (lines.length + 0.6))); });
+  return new THREE.CanvasTexture(c);
+}
+function buildLandmarkRoom(key) {
+  const W = 26, D = 20, ox = -560 - (roomSlot++) * 80, oz = -700;
+  const g = new THREE.Group(); g.position.set(ox, 0, oz); g.visible = false; scene.add(g);
+  const room = { kind: 'lm_' + key, g, ox, oz, W, D, spots: [], npcs: [], acts: {}, spawn: { x: ox, z: oz + D / 2 - 2 }, camX: 7, camZ: 5, camH: 15 };
+  const add = (w, h, d, c, x, y, z, solid, k = 0.42) => { const o = new THREE.Mesh(box(w, h, d), typeof c === 'string' ? roomMat(c, k) : c); o.position.set(x, y, z); g.add(o); if (solid) addBox(ox + x - w / 2, oz + z - d / 2, ox + x + w / 2, oz + z + d / 2, 'furn'); return o; };
+  const plane = (w, h, tex, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+  const person = (coat, pants, x, z, ry, extra) => { const p = makePerson(coat, pants, choice(SKINS), choice(HAIRS)); scene.remove(p.g); g.add(p.g); p.g.position.set(x, 0, z); p.g.rotation.y = ry; const n = Object.assign({ p, x, z, ph: rnd(0, 6) }, extra || {}); room.npcs.push(n); return p; };
+  const spot = (x, z, act, label, rr = 1.6) => room.spots.push({ x: ox + x, z: oz + z, r: rr, act, label });
+  const tourists = (n, area) => { for (let k = 0; k < n; k++) { const x = rnd(area[0], area[1]), z = rnd(area[2], area[3]); person(choice(['#e84a5f', '#2de2e6', '#ffd23f', '#7dff9b', '#f4f4f4', '#3b4a6b']), choice(PANTS), x, z, rnd(0, TAU), { walk: Math.random() < 0.5 ? { ax: ox + x, az: oz + z, bx: ox + x + rnd(-4, 4), bz: oz + z + rnd(-3, 3), t: rnd(0, 6), sp: rnd(0.25, 0.4) } : null }); } };
+  add(90, 0.05, 90, new THREE.MeshBasicMaterial({ color: 0x07040e }), 0, -0.1, 0);
+  // 둘레 벽 + 앞쪽 출구
+  const perim = (floorC, wallC, h = 3.6) => {
+    add(W, 0.1, D, floorC, 0, 0, 0, false, 0.32);
+    add(W, h, 0.3, wallC, 0, h / 2, -D / 2, true); add(0.3, h, D, wallC, -W / 2, h / 2, 0, true); add(0.3, h, D, wallC, W / 2, h / 2, 0, true);
+    add(W / 2 - 1.5, 1, 0.3, wallC, -(W / 4 + 0.75), 0.5, D / 2, true); add(W / 2 - 1.5, 1, 0.3, wallC, W / 4 + 0.75, 0.5, D / 2, true);
+    addBox(ox - 1.6, oz + D / 2 + 0.1, ox + 1.6, oz + D / 2 + 0.7, 'wall');
+    spot(0, D / 2 - 0.8, 'exit', '밖으로 나가기');
+  };
+  const flash = () => { sfx('camera'); $('fadeFx').style.background = '#fff'; $('fadeFx').style.opacity = '0.8'; setTimeout(() => { $('fadeFx').style.opacity = '0'; setTimeout(() => { $('fadeFx').style.background = '#000'; }, 300); }, 120); };
+  room.acts.photo = () => { flash(); banner('찰칵!', `${LANDMARKS_KR[key]} 인증샷`, 'var(--sea)', 2); };
+
+  if (key === 'gwanghwamun') {   // 경복궁 근정전 앞마당 (광화문으로 들어가면 나오는 궁궐)
+    room.enterMsg = '광화문을 지나 경복궁 근정전 앞마당에 들어왔다.';
+    perim('#b9b4a8', '#9b2f2a', 2.6);
+    for (let x = -W / 2 + 1; x < W / 2; x += 1.6) add(0.04, 0.02, D, '#8f8a80', x, 0.06, 0, false, 0.3);   // 박석
+    add(2.6, 0.06, D - 2, '#d4cfc2', 0, 0.07, 0.5, false, 0.38);   // 가운데 길(삼도)
+    for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { add(0.35, 0.9, 0.35, '#c9c4b8', s * 3.2, 0.45, -4 + k * 2, true, 0.35); }   // 품계석
+    for (const s of [-1, 1]) { add(0.25, 2.6, D - 1, '#8a2a24', s * (W / 2 - 1), 1.3, 0, false, 0.38); add(1.6, 0.4, D, '#3a3f48', s * (W / 2 - 0.6), 2.8, 0, false, 0.3); }   // 행각
+    add(16, 0.8, 5, '#c9c4b8', 0, 0.4, -6.8, true, 0.35); add(13, 0.8, 4, '#d4cfc2', 0, 1.2, -7.3, false, 0.38);   // 월대
+    add(10, 0.5, 0.6, '#d4cfc2', 0, 0.25, -4.1, false, 0.38);   // 계단
+    for (let k = 0; k < 7; k++) add(0.4, 3.2, 0.4, '#a3271f', -6 + k * 2, 3.2, -6.8, false, 0.4);   // 붉은 기둥
+    add(13.2, 0.5, 2.4, '#2f7a5a', 0, 5.0, -7.6, false, 0.45); add(13.2, 0.2, 2.5, '#3b6ec4', 0, 4.65, -7.6, false, 0.45);   // 단청
+    add(15, 0.5, 4.2, '#3a3f48', 0, 5.6, -7.6, false, 0.32); add(12, 0.5, 3.2, '#3a3f48', 0, 6.6, -7.8, false, 0.32); add(10, 0.4, 2.4, '#30343c', 0, 7.4, -7.9, false, 0.3);   // 겹지붕
+    for (const s of [-1, 1]) { const e = add(1.6, 0.3, 4.3, '#3a3f48', s * 7.6, 5.85, -7.6, false, 0.32); e.rotation.z = s * 0.25; }
+    // 일월오봉도 + 어좌
+    const sc = document.createElement('canvas'); sc.width = 256; sc.height = 128; const sg = sc.getContext('2d');
+    sg.fillStyle = '#1f3a5a'; sg.fillRect(0, 0, 256, 128); sg.fillStyle = '#2f6a4a'; for (let k = 0; k < 5; k++) { sg.beginPath(); sg.moveTo(k * 52, 128); sg.lineTo(k * 52 + 26, 40 + (k % 2) * 18); sg.lineTo(k * 52 + 52, 128); sg.fill(); }
+    sg.fillStyle = '#e8402a'; sg.beginPath(); sg.arc(60, 30, 14, 0, TAU); sg.fill(); sg.fillStyle = '#f4f4f4'; sg.beginPath(); sg.arc(196, 30, 12, 0, TAU); sg.fill();
+    sg.fillStyle = '#9fd8ff'; for (let k = 0; k < 6; k++) sg.fillRect(k * 44, 118, 30, 4);
+    plane(4.2, 2.1, new THREE.CanvasTexture(sc), 0, 3.4, -8.75);
+    add(1.4, 1.0, 0.9, '#c9a030', 0, 2.1, -8.2, false, 0.5);
+    plane(3.4, 1.0, textTex(['勤政殿'], 256, 72, '#1b1b22', '#ffd23f', '42px serif'), 0, 4.65, -6.32);
+    // 수문장 (붉은 옷·검은 모자, 앞마당을 오가며 순찰)
+    for (const s of [-1, 1]) { const gd = person('#c0392b', '#1b1b22', s * 5, 6, Math.PI, { walk: { ax: ox + s * 5, az: oz + 7, bx: ox + s * 5, bz: oz - 1, t: s, sp: 0.3 } }); mk(box(0.7, 0.3, 0.7), M('#1b1b22'), 0, 2.35, 0, gd.inner, false); mk(box(0.12, 1.8, 0.12), M('#8a6448'), 0, -0.5, 0.2, gd.armR, false); }
+    tourists(6, [-9, 9, -2, 7]);
+    // 한복 대여
+    add(3, 2.2, 1.2, '#8a6448', -9.5, 1.1, 6.5, true, 0.38); add(3.2, 0.5, 1.4, '#c0392b', -9.5, 2.45, 6.5, false, 0.4);
+    for (let k = 0; k < 4; k++) add(0.4, 1.0, 0.1, ['#ff8ac0', '#2de2e6', '#ffd23f', '#a46bff'][k], -10.6 + k * 0.7, 1.4, 5.85, false, 0.5);
+    spot(-9.5, 5.2, 'hanbok', '한복 빌려 입기');
+    spot(0, -3.4, 'hall', '근정전 둘러보기', 2.2);
+    spot(5, 2, 'guard', '수문장에게 인사하기', 2.2); spot(-5, 2, 'guard', '수문장에게 인사하기', 2.2);
+    spot(0, 3.5, 'photo', '근정전 앞에서 사진 찍기', 1.4);
+    room.acts.hall = () => say(['근정전: 경복궁의 정전으로, 즉위식과 신하들의 조회 같은 나라의 큰 행사가 열리던 곳이다.', '어좌 뒤의 그림은 일월오봉도. 해·달·다섯 봉우리가 왕의 자리를 나타낸다.']);
+    room.acts.guard = () => { sfx('whistle'); say(choice(['수문장: 경복궁에 오신 것을 환영합니다!', '수문장: 수문장 교대식은 광화문 앞에서 열립니다.', '수문장: (말없이 고개를 끄덕인다)'])); };
+    room.acts.hanbok = () => { const c = choice(['#ff8ac0', '#2de2e6', '#ffd23f', '#a46bff', '#7dff9b']); player.mesh.g.traverse(o => { if (o.isMesh && o.material && o.material.color && o.parent === player.mesh.inner && o.position.y > 0.9 && o.position.y < 1.5) o.material = M(c); }); sfx('pickup'); say('한복을 입었다! 고궁 산책에 잘 어울린다.'); };
+  } else if (key === 'namsan') {   // N서울타워 전망대 + 사랑의 자물쇠
+    room.enterMsg = '엘리베이터를 타고 N서울타워 전망대에 올라왔다.';
+    perim('#2a2a36', '#3a3a48', 3.4);
+    const pano = panoTex('night', true);
+    for (const [w, x, z, ry] of [[W, 0, -D / 2 + 0.2, 0], [D, -W / 2 + 0.2, 0, Math.PI / 2], [D, W / 2 - 0.2, 0, -Math.PI / 2]]) { plane(w, 3.2, pano, x, 1.8, z, ry); for (let k = -w / 2 + 2; k < w / 2; k += 3) { const m = add(0.15, 3.4, 0.15, '#1b1b22', 0, 1.7, 0, false, 0.2); m.position.set(x + (ry === 0 ? k : 0), 1.7, z + (ry === 0 ? 0.05 : k)); } }
+    add(5, 3.4, 5, '#4a4a58', 0, 1.7, -1.5, true, 0.4); plane(4.4, 0.8, textTex(['N SEOUL TOWER'], 512, 96, '#1b1b22', '#2de2e6', '52px sans-serif'), 0, 2.6, 1.02);
+    // 사랑의 자물쇠 울타리
+    add(9, 1.2, 0.12, '#8a8a95', -6.5, 0.6, 5.5, true, 0.4); room.locks = [];
+    for (let k = 0; k < 40; k++) room.locks.push(add(0.16, 0.18, 0.08, choice(['#e84a5f', '#ff8ac0', '#ffd23f', '#2de2e6', '#7dff9b', '#a46bff']), -10.8 + rnd(0, 8.6), rnd(0.25, 1.1), 5.45, false, 0.6));
+    spot(-6.5, 4.4, 'lock', '사랑의 자물쇠 걸기', 2.5);
+    for (const [x, z] of [[-9, -7.5], [9, -7.5], [10.5, 3]]) { add(0.25, 1.2, 0.25, '#2a2a30', x, 0.6, z, true, 0.3); add(0.8, 0.3, 0.3, '#2a2a30', x, 1.3, z + 0.1, false, 0.3); spot(x, z + 1.4, 'scope', '망원경 보기', 1.3); }
+    add(4, 1.0, 1.2, '#c9a77a', 7.5, 0.5, 6.3, true, 0.4); spot(7.5, 5.2, 'shop', '기념품 가게');
+    spot(0, 3.0, 'photo', '야경 앞에서 사진 찍기', 1.4);
+    tourists(7, [-10, 10, -6, 4]);
+    room.acts.lock = () => { const m = add(0.2, 0.22, 0.1, choice(['#e84a5f', '#ff8ac0', '#ffd23f']), -6.5 + rnd(-3.5, 3.5), rnd(0.3, 1.0), 5.42, false, 0.9); room.locks.push(m); sfx('clang'); puff('pow', ox - 6.5, 1.3, oz + 5.2, 4, 2, 2, 0.2, 0.6); say(`자물쇠를 걸었다! (${net.nick || '나'} ♥)`); };
+    room.acts.scope = () => { sfx('click'); room.look = { px: ox, py: 1.8, pz: oz + 2, tx: ox + (player.pos.x > ox ? 1 : -1) * 20, ty: 1.7, tz: oz - 20 }; say(choice(['망원경 너머로 한강과 다리들이 반짝인다.', '멀리 롯데월드타워가 보인다.', '남산 아래로 명동 불빛이 쏟아진다.'])); setTimeout(() => { room.look = null; }, 3200); };
+    room.acts.shop = () => { if (money >= 5000) { money -= 5000; sfx('coin'); say('N서울타워 열쇠고리를 샀다. (₩5,000)'); } else say('돈이 모자란다.'); };
+  } else if (key === 'sungnyemun') {   // 숭례문: 홍예문을 지나 문루 아래로
+    room.enterMsg = '숭례문 홍예문 앞에 섰다. 한양도성의 남쪽 정문이다.';
+    perim('#9a968c', '#6f6a62', 2.0);
+    add(16, 4.2, 6, '#b9b2a3', -0, 2.1, -4.5, false, 0.38);   // 석축
+    for (let k = 0; k < 8; k++) add(16.05, 0.05, 6.05, '#8f8a80', 0, 0.5 + k * 0.5, -4.5, false, 0.3);
+    addBox(ox - 8, oz - 7.5, ox - 1.6, oz - 1.5, 'furn'); addBox(ox + 1.6, oz - 7.5, ox + 8, oz - 1.5, 'furn');
+    add(3.2, 3.0, 6.2, '#2a2630', 0, 1.5, -4.5, false, 0.25);   // 홍예문 (통로)
+    for (let k = 0; k < 5; k++) add(0.4, 2.6, 0.4, '#a3271f', -6 + k * 3, 5.5, -4.5, false, 0.4);
+    add(15, 0.5, 6.5, '#3a3f48', 0, 7.0, -4.5, false, 0.32); add(12, 0.4, 5.2, '#2f7a5a', 0, 6.7, -4.5, false, 0.4); add(12, 0.5, 5, '#3a3f48', 0, 8.0, -4.6, false, 0.32);
+    { const c = document.createElement('canvas'); c.width = 64; c.height = 170; const q = c.getContext('2d'); q.fillStyle = '#1b1b22'; q.fillRect(0, 0, 64, 170); q.strokeStyle = '#c9a030'; q.lineWidth = 4; q.strokeRect(2, 2, 60, 166);
+      q.fillStyle = '#ffd23f'; q.font = '40px serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; ['崇', '禮', '門'].forEach((ch, i) => q.fillText(ch, 32, 32 + i * 52)); plane(1.1, 2.8, new THREE.CanvasTexture(c), 0, 6.0, -1.18); }   // 세로 현판
+    spot(0, -1.0, 'gate', '홍예문 지나가 보기', 1.6);
+    spot(-6, 2.5, 'history', '안내판 읽기'); add(2, 1.4, 0.15, '#3a2a22', -6, 1.0, 3.3, true, 0.4); plane(1.8, 1.1, textTex(['숭례문', '1398년 · 국보', '2008 화재 · 2013 복구'], 256, 160, '#f4efe2', '#2a2a33', '30px sans-serif'), -6, 1.05, 3.38);
+    const gd = person('#c0392b', '#1b1b22', 2.4, -0.6, 0, { idle: true }); mk(box(0.7, 0.3, 0.7), M('#1b1b22'), 0, 2.35, 0, gd.inner, false);
+    spot(4.0, -0.4, 'guard', '파수꾼에게 말 걸기', 1.6);
+    spot(0, 4, 'photo', '숭례문과 사진 찍기', 1.4);
+    tourists(5, [-9, 9, 0, 7]);
+    room.acts.gate = () => { say('홍예문 안은 서늘하다. 천장에 그려진 용 그림이 보인다.'); room.look = { px: ox, py: 1.6, pz: oz - 1.5, tx: ox, ty: 3.2, tz: oz - 8 }; setTimeout(() => { room.look = null; }, 2600); };
+    room.acts.history = () => say(['숭례문: 1398년(태조 7년)에 처음 세워진 한양도성의 정문.', '2008년 화재로 문루가 크게 불탔고, 복구를 거쳐 2013년에 다시 공개됐다.']);
+    room.acts.guard = () => say(choice(['파수꾼: 이 문은 예를 숭상한다는 뜻의 숭례문입니다.', '파수꾼: 현판은 세로로 걸려 있지요.']));
+  } else if (key === 'ddp') {   // 동대문디자인플라자: 곡선 실내 + LED 장미 정원
+    room.enterMsg = 'DDP에 들어왔다. 휘어진 은빛 공간 너머로 빛나는 장미 정원이 보인다.';
+    perim('#e8eaee', '#c9ccd4', 3.6);
+    for (let k = 0; k < 9; k++) { const s = add(0.4, 3.6, 3.4, '#d9dce2', -W / 2 + 1.2 + k * 0.05, 1.8, -8 + k * 2, false, 0.45); s.rotation.y = 0.2 * Math.sin(k); }
+    for (let k = 0; k < 6; k++) { const b = add(W - 2, 0.06, 0.25, '#f4f6f8', 0, 3.5, -8 + k * 3.2, false, 0.6); b.rotation.y = Math.sin(k) * 0.08; }
+    room.roses = [];
+    for (let x = -3; x <= 10; x += 1.0) for (let z = -7; z <= 4; z += 1.0) {
+      if (Math.abs(x - 3.5) < 0.6) continue;   // 가운데 길
+      add(0.06, 0.6, 0.06, '#d9dce2', x, 0.3, z, false, 0.4);
+      room.roses.push({ m: add(0.3, 0.26, 0.3, new THREE.MeshBasicMaterial({ color: 0xffffff }), x, 0.72, z), x, z });
+    }
+    addBox(ox - 3.5, oz - 7.5, ox + 3, oz + 4.5, 'furn'); addBox(ox + 4.0, oz - 7.5, ox + 10.5, oz + 4.5, 'furn');
+    room.update = (dt) => { const t = gtime * (room.wave ? 2.5 : 0.6); for (const r0 of room.roses) r0.m.material.color.setHSL(room.wave ? (r0.x * 0.05 + r0.z * 0.04 + t * 0.2) % 1 : 0.95, room.wave ? 0.9 : 0.15, 0.55 + 0.25 * Math.sin(t + r0.x * 0.7 + r0.z * 0.5)); };
+    for (let k = 0; k < 4; k++) { const c = ['#ff3ea5', '#2de2e6', '#ffd23f', '#a46bff'][k]; add(2.2, 2.6, 0.12, c, -10.5 + k * 0 , 1.6, -6 + k * 3.2, false, 0.6).rotation.y = Math.PI / 2; spot(-9.6, -6 + k * 3.2, 'art', '전시 작품 보기', 1.3); }
+    spot(3.5, 5.2, 'roses', 'LED 장미 정원 불빛 바꾸기', 1.6);
+    spot(-6, 6.5, 'shop', '디자인 숍'); add(3, 1, 1.2, '#f4f4f4', -6, 0.5, 7.6, true, 0.5);
+    spot(3.5, -8.2, 'photo', '장미 정원에서 사진 찍기', 1.4);
+    tourists(6, [-8, -4, -6, 7]);
+    room.acts.roses = () => { room.wave = !room.wave; sfx('pickup'); say(room.wave ? '장미들이 무지갯빛으로 물결친다!' : '장미가 다시 하얗게 빛난다.'); };
+    room.acts.art = () => say(choice(['작품: 「흐르는 서울」 — 곡선으로 그린 도시의 하루.', '작품: 「밤의 동대문」 — 불이 꺼지지 않는 시장의 풍경.', '작품: 「디자인은 질문이다」 — 의자 백 개로 만든 설치 작품.', '작품: 「은빛 물결」 — 알루미늄 패널을 닮은 빛의 조각.']));
+    room.acts.shop = () => { if (money >= 12000) { money -= 12000; sfx('coin'); say('DDP 디자인 에코백을 샀다. (₩12,000)'); } else say('돈이 모자란다.'); };
+  } else if (key === 'lotte') {   // 롯데월드타워 서울스카이 + 유리 바닥 스카이데크
+    room.enterMsg = '초고속 엘리베이터를 타고 서울스카이에 올라왔다. 창밖으로 서울 전체가 보인다.';
+    perim('#2b2f3a', '#3a3f4c', 3.6);
+    const pano = panoTex('day', true);
+    for (const [w, x, z, ry] of [[W, 0, -D / 2 + 0.2, 0], [D, -W / 2 + 0.2, 0, Math.PI / 2], [D, W / 2 - 0.2, 0, -Math.PI / 2]]) plane(w, 3.4, pano, x, 1.9, z, ry);
+    // 유리 바닥: 아래로 서울 지도가 보인다
+    const mt = new THREE.CanvasTexture(mmBase);
+    const city = new THREE.Mesh(new THREE.PlaneGeometry(30, 30 * mmBase.height / mmBase.width), new THREE.MeshBasicMaterial({ map: mt })); city.rotation.x = -Math.PI / 2; city.position.set(0, -6, -1); g.add(city);
+    const glass = add(8, 0.05, 6, new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.18 }), 0, 0.06, -1);
+    room.glassHole = add(8.2, 0.12, 6.2, '#2b2f3a', 0, 0.0, -1, false, 0.32); room.glassHole.visible = false;
+    for (const sx of [-4.05, 4.05]) add(0.1, 0.12, 6.2, '#c9ccd4', sx, 0.1, -1, false, 0.5);
+    spot(0, -1, 'skydeck', '스카이데크 유리 바닥 위에 서기', 2.6);
+    add(3, 1.1, 1.2, '#c9a77a', 8, 0.55, 6, true, 0.4); spot(8, 4.9, 'cafe', '전망 카페');
+    spot(-8, 4, 'photo', '창가에서 사진 찍기', 1.4);
+    for (const [x, z] of [[-10, -7], [10, -7]]) { add(0.25, 1.2, 0.25, '#2a2a30', x, 0.6, z, true, 0.3); spot(x, z + 1.4, 'scope', '망원경 보기', 1.3); }
+    tourists(7, [-10, 10, 2, 7]);
+    room.onEnter = () => { banner('서울스카이', '117층 ~ 123층', 'var(--sea)', 2.5); };
+    room.acts.skydeck = () => { sfx('click'); say('발밑이 아찔하다… 유리 바닥 아래로 서울 시내가 장난감처럼 보인다.'); room.look = { px: ox + 0.5, py: 4.5, pz: oz + 1.5, tx: ox, ty: -6, tz: oz - 1.2 }; setTimeout(() => { room.look = null; }, 3500); };
+    room.acts.scope = () => { sfx('click'); say(choice(['망원경 너머로 석촌호수가 보인다.', '한강 위를 지나는 다리들이 줄지어 서 있다.', '멀리 남산의 N서울타워가 보인다.'])); };
+    room.acts.cafe = () => { if (money >= 6000) { money -= 6000; player.health = Math.min(player.maxHealth, player.health + 20); sfx('eat'); say('구름 위에서 마시는 커피. 체력 +20 (₩6,000)'); } else say('돈이 모자란다.'); };
+  } else {   // 63빌딩 전망대 + 미술관 (한강 노을)
+    room.enterMsg = '63빌딩 꼭대기 전망대에 올라왔다. 금빛 유리창 너머로 한강이 펼쳐진다.';
+    perim('#3a2f2a', '#5a4a3a', 3.4);
+    const pano = panoTex('sunset', true);
+    for (const [w, x, z, ry] of [[W, 0, -D / 2 + 0.2, 0], [D, W / 2 - 0.2, 0, -Math.PI / 2]]) { plane(w, 3.2, pano, x, 1.8, z, ry); }
+    add(W - 1, 3.2, 0.06, new THREE.MeshBasicMaterial({ color: 0xffb02e, transparent: true, opacity: 0.12 }), 0, 1.8, -D / 2 + 0.35);
+    // 미술관 벽 (왼쪽)
+    const art = (seed) => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const a = c.getContext('2d'), q = mulberry32(seed); a.fillStyle = '#f4efe2'; a.fillRect(0, 0, 128, 96); for (let k = 0; k < 7; k++) { a.fillStyle = `hsl(${q() * 360},70%,55%)`; if (q() < 0.5) a.fillRect(q() * 100, q() * 70, 20 + q() * 40, 10 + q() * 30); else { a.beginPath(); a.arc(q() * 128, q() * 96, 8 + q() * 20, 0, TAU); a.fill(); } } return new THREE.CanvasTexture(c); };
+    for (let k = 0; k < 4; k++) { add(0.1, 1.7, 2.3, '#8a6448', -W / 2 + 0.3, 1.8, -6 + k * 4, false, 0.4); plane(2.0, 1.5, art(k + 3), -W / 2 + 0.38, 1.8, -6 + k * 4, Math.PI / 2); spot(-W / 2 + 1.6, -6 + k * 4, 'art', '그림 감상하기', 1.3); }
+    for (const x of [-2, 4, 9]) { add(2, 0.45, 0.7, '#5a3a26', x, 0.22, -5, true, 0.38); spot(x, -3.8, 'view', '앉아서 한강 바라보기', 1.3); }
+    spot(6, 5, 'photo', '노을 앞에서 사진 찍기', 1.4);
+    tourists(6, [-6, 10, -2, 7]);
+    room.acts.art = () => say(choice(['그림: 「여의도의 아침」', '그림: 「한강을 건너는 빛」', '그림: 「금빛 창문」', '그림: 「서울 블루스」']) + ' — 한참을 바라봤다.');
+    room.acts.view = () => { say('한강 위로 노을이 진다. 여의도와 강 건너 빌딩들이 금빛으로 물든다.'); room.look = { px: player.pos.x, py: 1.7, pz: oz - 3, tx: player.pos.x, ty: 1.8, tz: oz - 20 }; setTimeout(() => { room.look = null; }, 3200); };
+  }
+  return room;
+}
+const LANDMARKS_KR = { gwanghwamun: '경복궁', namsan: 'N서울타워', sungnyemun: '숭례문', ddp: 'DDP', lotte: '롯데월드타워', sixty3: '63빌딩' };
 function drawMenuBoard(room, sh) {
   const c = room.mctx, W = 512, H = 288; if (!c) return;
   c.fillStyle = '#1f3a2c'; c.fillRect(0, 0, W, H);
@@ -5387,7 +5572,7 @@ function makeFood(kind) {
 }
 function enterInside(kind, sh, bld) {
   cancelAct(); hornOff();
-  const room = ROOMS[kind] || (ROOMS[kind] = buildRoom(kind));
+  const room = ROOMS[kind] || (ROOMS[kind] = kind.startsWith('lm_') ? buildLandmarkRoom(kind.slice(3)) : buildRoom(kind));
   Object.assign(inside, { on: true, kind, room, sh, phase: 'enter', t: 0, spot: null, sitting: null, snack: false, regen: false,
     ret: bld ? bld.ret : { x: player.pos.x, z: player.pos.y, h: player.h + Math.PI } });
   $('fadeFx').style.opacity = '1'; sfx('door'); setText(hud.hint, 'hint', '');
@@ -5432,6 +5617,7 @@ function leaveInside() {
 }
 function insideAct(sp) {
   const room = inside.room;
+  if (room.acts && room.acts[sp.act]) { room.acts[sp.act](sp); return; }
   if (sp.act === 'exit') { leaveInside(); return; }
   if (sp.act === 'order' && inside.sh) { sitAt(sp); inside.phase = 'menu'; openShop(inside.sh); say(choice(['사장님: 뭐 드릴까요?', '사장님: 천천히 고르세요~', '어서 오세요!'])); return; }
   if (sp.act === 'talk') { say(inside.kind === 'restaurant' ? choice(['사장님: 자리에 앉으시면 주문받을게요!', '사장님: 오늘 재료 좋아요~', '사장님: 요즘 동네에 경찰이 많더라고요.']) : choice(['안내: 무엇을 도와드릴까요?', '안내: 엘리베이터는 왼쪽입니다.', '안내: 방문증 없으시면 로비까지만 가능해요.'])); return; }
@@ -5464,7 +5650,8 @@ function updateInside(dt) {
       hemi.color.set('#fff4e4'); hemi.groundColor.set('#6a5a4a'); hemi.intensity = 0.95;
       camera.fov = 45; camera.near = 0.3; camera.updateProjectionMatrix();
       inside.phase = 'walk'; inside.t = 0; $('fadeFx').style.opacity = '0';
-      say(inside.kind === 'restaurant' ? choice([`사장님: 어서 오세요! ${inside.sh.title}입니다.`, '사장님: 아무 데나 앉으세요~']) : inside.kind === 'store' ? '점원: 어서 오세요~' : inside.kind === 'apartment' ? '집에 왔다. 편하게 쉬자.' : '건물 로비에 들어왔다.');
+      if (room.onEnter) room.onEnter();
+      if (room.enterMsg) say(room.enterMsg); else say(inside.kind === 'restaurant' ? choice([`사장님: 어서 오세요! ${inside.sh.title}입니다.`, '사장님: 아무 데나 앉으세요~']) : inside.kind === 'store' ? '점원: 어서 오세요~' : inside.kind === 'apartment' ? '집에 왔다. 편하게 쉬자.' : '건물 로비에 들어왔다.');
     }
     pressed.clear(); return;
   }
@@ -5510,13 +5697,20 @@ function updateInside(dt) {
   }
   pm.g.position.set(player.pos.x, inside.sitting && inside.sitting.seat.sit ? 0 : 0.05, player.pos.y); pm.g.rotation.y = player.h; pm.g.visible = true;
   // 사람들 움직임
-  for (const n of room.npcs) { n.ph += dt; if (n.sit) n.p.armR.rotation.x = -1.0 - Math.abs(Math.sin(n.ph * 2.2)) * 0.5; else { n.p.armL.rotation.x = -0.9 + Math.sin(n.ph * 4) * 0.35; n.p.armR.rotation.x = -1.0 + Math.cos(n.ph * 3.3) * 0.3; } }
+  if (room.update) room.update(dt);
+  for (const n of room.npcs) { n.ph += dt;
+    if (n.walk) { const w = n.walk; w.t += dt * w.sp; const k = (Math.sin(w.t) + 1) / 2, dir = Math.cos(w.t) >= 0 ? 1 : -1;
+      n.p.g.position.set(w.ax + (w.bx - w.ax) * k, 0, w.az + (w.bz - w.az) * k); n.p.g.rotation.y = Math.atan2((w.bx - w.ax) * dir, (w.bz - w.az) * dir); animPerson(n.p, w.t * 9, 1); continue; }
+    if (n.idle) continue;
+    if (n.sit) n.p.armR.rotation.x = -1.0 - Math.abs(Math.sin(n.ph * 2.2)) * 0.5; else { n.p.armL.rotation.x = -0.9 + Math.sin(n.ph * 4) * 0.35; n.p.armR.rotation.x = -1.0 + Math.cos(n.ph * 3.3) * 0.3; } }
   if (room.owner) { room.owner.g.position.x = -3.4 + Math.sin(gtime * 0.6) * 1.0; room.owner.g.rotation.y = Math.sin(gtime * 0.6) * 0.4; }
   if (room.tv && room.tv.visible) room.tv.material.color.setHSL((gtime * 0.07) % 1, 0.6, 0.45 + Math.sin(gtime * 9) * 0.05);
   if (room.cat) room.cat.tail.rotation.y = Math.sin(gtime * 1.5) * 0.6;
   // 카메라: 위에서 비스듬히, 방 안에서만
-  const cx = clamp(player.pos.x, room.ox - 3, room.ox + 3), cz = clamp(player.pos.y, room.oz - 2.5, room.oz + 2.5);
-  camera.position.set(cx, 12.5, cz + 9.5); camera.lookAt(cx, 0, cz - 0.4);
+  const cxr = room.camX ?? 3, czr = room.camZ ?? 2.5, ch = room.camH ?? 12.5;
+  const cx = clamp(player.pos.x, room.ox - cxr, room.ox + cxr), cz = clamp(player.pos.y, room.oz - czr, room.oz + czr);
+  if (room.look) { camera.position.set(room.look.px, room.look.py, room.look.pz); camera.lookAt(room.look.tx, room.look.ty, room.look.tz); }
+  else { camera.position.set(cx, ch, cz + ch * 0.76); camera.lookAt(cx, 0, cz - 0.4); }
   sun.position.set(room.ox + 20, 60, room.oz + 10); sun.target.position.set(room.ox, 0, room.oz);
   updateParticles(dt); updateHud(dt);
   pressed.clear();
@@ -5629,6 +5823,7 @@ function update(dt) {
   if (playing && eHold && !eUsed && gtime - eT0 > 0.4) { eUsed = true; longE(); }
   if (playing && !player.act && took('KeyE')) { const sh = nearShop(); if (player.seat) leaveSeat(); else if (sh) { if (EAT_TYPES.has(sh.type) && !player.inCar) enterInside(sh.type === 'store' ? 'store' : 'restaurant', sh); else openShop(sh); }
     else if (player.inCar) startExit();
+    else if (nearLandmarkGate()) { const g = nearLandmarkGate(); enterInside('lm_' + g.key, null, { ret: { x: g.x, z: g.z + 1, h: 0 } }); }
     else { const ct = nearestCat(1.7), bd = !ct && buildingAhead(); let carNear = false; for (const c of cars) if (c.alive && Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y) < 4.2) carNear = true;
       if (ct && !player.swim) petCat(ct); else if (bd && !carNear && !player.swim) enterInside(bd.kind, null, bd); else enterCar(); } }
   const shiftK = kd('ShiftLeft', 'ShiftRight');
@@ -5704,6 +5899,7 @@ function update(dt) {
   updateProjectiles(dt);
   updateBreakables(dt);
   updateShopRings();
+  { const pl = 0.6 + Math.sin(gtime * 3) * 0.25; for (const g of LM_GATES) { g.ring.material.opacity = pl; g.ring.visible = Math.abs(g.x - camT.x) < 100 && Math.abs(g.z - camT.z) < 100; } }
   updateWaypoint();
   updateBullets(dt);
   updateParticles(dt);
