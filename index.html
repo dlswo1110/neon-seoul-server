@@ -75,6 +75,15 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 .bar.car i{background:var(--sea)}
 #heatbar{width:118px;height:5px;background:rgba(0,0,0,.55);border:1px solid #000;margin-top:-4px}#heatbar[hidden]{display:none}#heat{display:block;height:100%;width:0;background:#ff4f6e}
 .bar.stam{height:8px}.bar.stam i{background:#ffd23f;transition:background .2s}.bar.stam.tired i{background:#ff8a1e}
+#xhair{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4;--g:7px;--c:#fff}
+#xhair[hidden]{display:none}
+#xhair i{position:absolute;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.7)}
+#xhair i:nth-child(1){width:2px;height:8px;left:-1px;top:calc(-8px - var(--g))}#xhair i:nth-child(2){width:2px;height:8px;left:-1px;top:var(--g)}
+#xhair i:nth-child(3){width:8px;height:2px;top:-1px;left:calc(-8px - var(--g))}#xhair i:nth-child(4){width:8px;height:2px;top:-1px;left:var(--g)}
+#xhair b{position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;background:var(--c);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.7)}
+#game.nocursor{cursor:none}
+#lockHint{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:16px;background:var(--panel);padding:5px 12px;border:2px solid rgba(255,255,255,.3);pointer-events:none;z-index:4}
+#lockHint[hidden]{display:none}
 #fadeFx{position:fixed;inset:0;background:#000;opacity:0;transition:opacity .28s;pointer-events:none;z-index:15}
 #hurtFx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,40,0) 45%,rgba(200,0,30,.55) 78%,rgba(120,0,10,.9) 100%);z-index:2}
 #hurtFx.crit{background:radial-gradient(ellipse at center,rgba(255,0,40,.08) 25%,rgba(200,0,30,.7) 65%,rgba(90,0,8,.97) 100%)}
@@ -211,6 +220,8 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 <canvas id="game" aria-label="게임 화면"></canvas>
 <div id="scan"></div>
 <div id="hurtFx"></div>
+<div id="xhair" hidden><i></i><i></i><i></i><i></i><b></b></div>
+<div id="lockHint" hidden>화면을 클릭하면 마우스로 시점을 돌릴 수 있다 (ESC로 해제)</div>
 <div id="fadeFx"></div>
 <div id="lowHp" hidden>위험! 체력이 거의 없다</div>
 <div id="nickModal" hidden role="dialog" aria-label="닉네임 정하기">
@@ -325,7 +336,7 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
       공원 옆 초록색 <b>따릉이</b> 자전거도 탈 수 있다. 자전거에서 <b>SHIFT</b>는 힘껏 페달 밟기(기력 소모)<br>
       <b>SPACE</b> 걸을 때 주먹, 운전할 때 급브레이크 · <b>SHIFT</b> 운전할 때 핸드브레이크(드리프트)<br>
       <b>클릭</b>/<b>K</b> 들고 있는 무기로 공격 &nbsp; <b>SHIFT</b> 달리기<br>
-      <b>TAB</b> 무기 선택 · <b>1–9, 0, -, =</b> 바로 바꾸기 · <b>F</b> 운전 중 경적 · <b>V</b> 시점(위·3인칭·1인칭)<br>
+      <b>TAB</b> 무기 선택 · <b>1–9, 0, -, =</b> 바로 바꾸기 · <b>F</b> 운전 중 경적 · <b>V</b> 시점(위·3인칭·1인칭) · 1인칭에서는 화면을 클릭해 마우스로 둘러보고, A/D는 옆걸음<br>
       처음엔 맨주먹이다. 빛기둥이 선 곳에서 무기를 줍고(미니맵 흰 점), 경찰관을 쓰러뜨리면 권총을 얻을 수 있다.<br>
       경찰관이 순찰차에서 내려 쫓아온다. 쓰러뜨리면 탄약을 떨어뜨린다.<br>
       노란 기둥에 들어가면 임무가 시작된다. <b>M</b> 전체 지도 · <b>N</b> 소리<br>
@@ -2655,6 +2666,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerdown', (e) => {
   initAudio();
+  if (e.pointerType === 'mouse' && fpsActive() && !isLocked()) lockMouse();
   if (e.pointerType === 'mouse' && e.button === 0) { mouseDown = true; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mouseT = gtime; }
 });
 addEventListener('pointerup', () => { mouseDown = false; });
@@ -3797,7 +3809,8 @@ function useWeapon() {
   const w = weapon();
   if (w.melee) { if (player.punchT <= -0.1) { meleeHit(w); player.shootCD = w.cd; } return; }
   if (w.ammo <= 0) { player.shootCD = 0.35; sfx('click'); weapFlashT = 0.8; return; }
-  const ang = aimAngle(); player.h = ang;
+  const ang = aimAngle(); if (camMode !== 2 || player.inCar || player.seat) player.h = ang;
+  viewModel.kick = 1; xhairKick = 1;
   const ox = player.pos.x + Math.sin(ang) * 0.9, oz = player.pos.y + Math.cos(ang) * 0.9;
   player.shootCD = w.cd;
   if (w.kind === 'spray') { w.ammo = Math.max(0, w.ammo - 1); sprayExtinguisher(ang); return; }
@@ -4539,6 +4552,7 @@ function exitCar(force) {
   player.inCar = null; player.mesh.g.visible = true; sfx('door');
 }
 function aimAngle() {
+  if (camMode === 2) return player.inCar || player.seat ? (player.inCar || seatView()).h + carLook : fpsYaw;   // 1인칭: 화면 가운데로 쏜다
   // mouse aim (위에서 보는 시점일 때만)
   if (gtime - mouseT < 2.5 && camMode === 0) {
     raycaster.setFromCamera(ndc, camera);
@@ -4598,7 +4612,12 @@ function updatePlayerFoot(dt, ix, iz, run) {
     player.mesh.inner.rotation.x = 0; player.mesh.inner.position.y = 0;
   }
   if (swim) { run = run && player.stam > 0; player.stam = Math.max(0, player.stam - dt * (run ? 3 : 1.6)); player.stamIdle = 0; if (player.stam <= 0) { player.tired = true; if (state === 'play') { hurtPlayer(dt * 7); if (Math.random() < dt * 0.6) say('물을 먹었다! 빨리 물 밖으로!'); } } }
-  if (camMode > 0) {   // 3인칭·1인칭: 좌우로 돌고 앞뒤로 걷는다
+  if (camMode === 2) {   // 1인칭: 마우스로 보고 WASD로 걷는다 (옆걸음 포함)
+    if (fpsSync) { fpsYaw = player.h; fpsSync = false; }
+    player.h = fpsYaw;
+    const F = -iz, S = ix, fx = Math.sin(fpsYaw), fz = Math.cos(fpsYaw);
+    ix = fx * F - fz * S; iz = fz * F + fx * S;
+  } else if (camMode > 0) {   // 3인칭: 좌우로 돌고 앞뒤로 걷는다
     player.h -= ix * (run ? 2.4 : 2.8) * dt;
     const f = -iz * (iz > 0 ? 0.6 : 1);
     ix = Math.sin(player.h) * f; iz = Math.cos(player.h) * f;
@@ -4609,6 +4628,7 @@ function updatePlayerFoot(dt, ix, iz, run) {
     const nx = ix / Math.max(1, len), nz = iz / Math.max(1, len);
     player.pos.x += nx * sp * dt; player.pos.y += nz * sp * dt;
     if (gtime - mouseT > 2.5 && camMode === 0) player.h = Math.atan2(nx, nz);
+    if (camMode === 2) player.h = fpsYaw;
     const ph0 = player.phase;
     player.phase += dt * (run ? 14 : 10); player.moving = Math.min(1, len);
     player.moveH = Math.atan2(nx, nz);
@@ -5175,12 +5195,55 @@ let camH = 46;
 // 시점: 0 위에서 / 1 뒤에서(3인칭) / 2 1인칭
 let camMode = 0; try { camMode = +localStorage.getItem('neonseoul-cam') || 0; } catch (e) {}
 let camYaw = 0, camYawInit = false, toastT = 0;
+// 1인칭: 마우스로 고개를 돌린다 (클릭하면 마우스 고정)
+let fpsYaw = Math.PI, fpsPitch = 0, carLook = 0, carLookT = 0, fpsSync = true;
+const MOUSE_SENS = 0.0024;
+const fpsActive = () => camMode === 2 && state === 'play' && !inside.on && !mapOpen && !wheelOpen && !shopOpen;
+const isLocked = () => document.pointerLockElement === canvas;
+function lockMouse() { try { if (!isLocked() && canvas.requestPointerLock) { const r0 = canvas.requestPointerLock(); if (r0 && r0.catch) r0.catch(() => {}); } } catch (e) {} }
+function unlockMouse() { try { if (isLocked()) document.exitPointerLock(); } catch (e) {} }
+addEventListener('mousemove', (e) => {
+  if (!fpsActive()) return;
+  if (!isLocked() && !(e.buttons & 2)) return;   // 고정 안 됐으면 오른쪽 버튼을 누른 채 끌기
+  const dx = e.movementX || 0, dy = e.movementY || 0; if (Math.abs(dx) > 300 || Math.abs(dy) > 300) return;
+  if (player.inCar || player.seat) { carLook = clamp(carLook - dx * MOUSE_SENS, -2.1, 2.1); carLookT = 1.6; }
+  else fpsYaw = wrapA(fpsYaw - dx * MOUSE_SENS);
+  fpsPitch = clamp(fpsPitch - dy * MOUSE_SENS * 0.9, -1.2, 1.05);
+});
+canvas.addEventListener('contextmenu', (e) => { if (camMode === 2) e.preventDefault(); });
+document.addEventListener('pointerlockchange', () => { const h = $('lockHint'); if (h) h.hidden = isLocked() || camMode !== 2 || state !== 'play'; });
 const CAM_NAMES = ['위에서 보기', '3인칭 추적', '1인칭'];
 function toast(msg) { const t = $('toast'); if (!t) return; t.textContent = msg; t.classList.add('on'); toastT = 1.6; }
 function cycleCam() {
   camMode = (camMode + 1) % 3; camYawInit = false;
+  fpsYaw = player.inCar ? player.inCar.h : player.h; fpsPitch = 0; carLook = 0; fpsSync = false;
+  if (camMode !== 2) unlockMouse();
+  $('lockHint').hidden = camMode !== 2 || isLocked();
   try { localStorage.setItem('neonseoul-cam', camMode); } catch (e) {}
   toast('시점: ' + CAM_NAMES[camMode]); sfx('camera');
+}
+const viewModel = (() => {
+  scene.add(camera);
+  const g = new THREE.Group(); camera.add(g); g.visible = false;
+  const mat = (c) => { const m = new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, depthTest: false }); return m; };
+  const part = (w, h, d, c, x, y, z) => { const o = new THREE.Mesh(box(w, h, d), mat(c)); o.position.set(x, y, z); o.renderOrder = 50; g.add(o); return o; };
+  const hand = part(0.12, 0.12, 0.26, '#e8b98e', 0, -0.06, 0.1);
+  const sleeve = part(0.16, 0.16, 0.4, '#1b1b22', 0, -0.08, 0.38);
+  const body = part(0.09, 0.13, 0.4, '#1b1b22', 0, 0.04, -0.12), barrel = part(0.05, 0.05, 0.3, '#2a2a33', 0, 0.06, -0.45), mag = part(0.06, 0.16, 0.08, '#15151a', 0, -0.06, -0.06);
+  const fist = part(0.14, 0.14, 0.14, '#e8b98e', 0, 0, -0.1);
+  return { g, hand, sleeve, body, barrel, mag, fist, kick: 0, bob: 0 };
+})();
+function updateViewModel(dt, pc) {
+  const V = viewModel, w = weapon();
+  const show = camMode === 2 && !pc && !player.swim && state === 'play' && onFoot();
+  V.g.visible = show; if (!show) return;
+  const longGun = ['rifle', 'sniper', 'smg', 'shotgun', 'rocket'].includes(w.id), melee = w.melee || w.kind === 'throw';
+  V.body.visible = V.barrel.visible = V.mag.visible = !melee; V.fist.visible = melee;
+  V.body.scale.z = longGun ? 1.8 : 1; V.barrel.scale.z = longGun ? 2.2 : 1; V.barrel.position.z = longGun ? -0.75 : -0.45;
+  V.kick = Math.max(0, V.kick - dt * 6); V.bob += dt * (player.moving > 0.2 ? 9 : 2);
+  const b = player.moving > 0.2 ? Math.sin(V.bob) * 0.015 : Math.sin(V.bob) * 0.004;
+  V.g.position.set(0.26 + b, -0.24 + Math.abs(b) - V.kick * 0.03, -0.55 + V.kick * 0.08);
+  V.g.rotation.set(V.kick * 0.25 + (player.punchT > 0 ? -0.6 : 0), 0, 0);
 }
 function camBlocked(x0, z0, dx, dz, dist) {   // 건물에 가리지 않게 카메라를 당긴다
   for (let t = 1.5; t < dist; t += 1) if (pointInBox(x0 + dx * t, z0 + dz * t)) return Math.max(1.5, t - 1);
@@ -5215,8 +5278,12 @@ function updateCameraNear(dt) {
   let want = pc ? pc.h : player.h;
   if (pc && pc.fs > 4 && camMode === 1) { const vh = Math.atan2(pc.vel.x, pc.vel.y); want = pc.h + clamp(wrapA(vh - pc.h), -0.5, 0.5) * 0.6; }
   if (!camYawInit) { camYaw = want; camYawInit = true; }
+  if (camMode === 2) {
+    if (pc) { carLookT -= dt; if (carLookT <= 0) { carLook *= Math.exp(-dt * 2.5); fpsPitch *= Math.exp(-dt * 2.5); } want = pc.h + carLook; fpsSync = true; }
+    else { if (fpsSync) { fpsYaw = player.h; fpsSync = false; } want = fpsYaw; }
+  }
   const yk = camMode === 2 ? (pc ? 1 - Math.exp(-dt * 14) : 1) : 1 - Math.exp(-dt * (pc ? 3.2 : 5));
-  camYaw += wrapA(want - camYaw) * yk;
+  camYaw += wrapA(want - camYaw) * (camMode === 2 && pc && carLookT > 0 ? 1 : yk);
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   const sh = shake > 0 ? shake * 0.25 : 0, sx = sh ? rnd(-sh, sh) : 0, sy = sh ? rnd(-sh, sh) : 0;
   shake = Math.max(0, shake - dt * 2.5);
@@ -5237,15 +5304,45 @@ function updateCameraNear(dt) {
     const bob = !pc && player.moving > 0.2 ? Math.abs(Math.sin(player.phase)) * 0.07 : 0;
     const ey = gy + eye + bob + (pc && pc.parts && pc.parts.g ? pc.parts.g.position.y - gy : 0);
     camera.position.set(ex + sx, ey + sy, ez);
-    camLook.set(ex + fx * 20, ey - 0.6, ez + fz * 20);
+    const cp = Math.cos(fpsPitch), sp2 = Math.sin(fpsPitch);
+    camLook.set(ex + fx * 20 * cp, ey - 0.4 + sp2 * 20, ez + fz * 20 * cp);
   }
   camera.lookAt(camLook);
   if (pc && camMode === 2 && pc.parts && pc.parts.g) camera.rotateZ(-(pc.parts.g.rotation.z || 0) * 0.6);
+  updateViewModel(dt, pc);
   // 그림자는 앞쪽을 중심으로
   const ax = tx + fx * 28, az = tz + fz * 28;
   sun.position.set(ax + sunDir.x, sunDir.y, az + sunDir.z); sun.target.position.set(ax, 0, az);
 }
 
+// ============ 조준점 ============
+let xhairKick = 0;
+const _xv = new THREE.Vector3();
+function updateCrosshair(dt) {
+  const el = $('xhair'), w = weapon();
+  const armed = !w.melee && w.kind !== 'throw' && w.kind !== 'spray';
+  const show = state === 'play' && !inside.on && !mapOpen && !player.swim && (onFoot() || (camMode === 2 && player.seat)) && (armed || camMode === 2) && !player.act;
+  if (el.hidden === show) el.hidden = !show;
+  canvas.classList.toggle('nocursor', show && camMode === 0 && gtime - mouseT < 2.5);
+  if (!show) return;
+  xhairKick = Math.max(0, xhairKick - dt * 5);
+  let sx, sy;
+  if (camMode === 2) { sx = innerWidth / 2; sy = innerHeight / 2; }
+  else if (camMode === 0 && gtime - mouseT < 2.5) { sx = (ndc.x * 0.5 + 0.5) * innerWidth; sy = (-ndc.y * 0.5 + 0.5) * innerHeight; }
+  else {   // 겨누는 방향으로 12m 앞
+    const a = aimAngle(); _xv.set(player.pos.x + Math.sin(a) * 12, 1.4, player.pos.y + Math.cos(a) * 12).project(camera);
+    sx = (_xv.x * 0.5 + 0.5) * innerWidth; sy = (-_xv.y * 0.5 + 0.5) * innerHeight;
+  }
+  // 겨눈 곳에 적이 있으면 빨갛게
+  const a = aimAngle(); let lock = false;
+  for (const q of [...cops.filter(c => c.state !== 'ko').map(c => c.pos), ...peds.filter(p => p.state !== 'ko').map(p => p.pos)]) {
+    const dx = q.x - player.pos.x, dz = q.y - player.pos.y, d = Math.hypot(dx, dz); if (d > 28 || d < 0.5) continue;
+    if (Math.abs(wrapA(Math.atan2(dx, dz) - a)) < Math.max(0.06, 0.9 / d)) { lock = true; break; }
+  }
+  el.style.transform = `translate(${sx}px,${sy}px)`;
+  el.style.setProperty('--g', (5 + xhairKick * 8 + (player.moving > 0.3 ? 3 : 0)) + 'px');
+  el.style.setProperty('--c', lock ? '#ff4f6e' : armed ? '#ffffff' : 'rgba(255,255,255,.6)');
+}
 // ============ 맞을 때 화면 표시 ============
 let hurtK = 0, lastHp = 100, heartT = 0, critOn = null;
 function updateHurtFx(dt) {
@@ -5271,7 +5368,7 @@ const EAT_TYPES = new Set(['food', 'diner', 'stall', 'cafe', 'store']);
 const inside = { on: false, kind: '', room: null, sh: null, phase: '', t: 0, ret: null, spot: null, sitting: null, food: null, spoon: null, bites: 0, hot: false, notes: '', snack: false, regen: false };
 const ROOMS = {};
 let roomSlot = 0;
-const roomMat = (c, k = 0.42) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: k });
+const roomMat = (c, k = 0.42) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: k * 0.38 });
 function buildRoom(kind) {
   const ox = -560 - (roomSlot++) * 80, oz = -560, W = 14, D = 11;
   const g = new THREE.Group(); g.position.set(ox, 0, oz); g.visible = false; scene.add(g);
@@ -5294,7 +5391,7 @@ function buildRoom(kind) {
     p.g.position.set(x, sit ? -0.38 : 0, z); p.g.rotation.y = ry; if (sit) p.legL.rotation.x = p.legR.rotation.x = -1.45;
     room.npcs.push({ p, sit, x, z, ph: rnd(0, 6) }); return p;
   };
-  const lamp = (x, z, col = 0xffe0a0) => { add(0.04, 0.6, 0.04, roomMat('#1b1b22', 0.2), x, 3.1, z); add(0.6, 0.3, 0.6, new THREE.MeshBasicMaterial({ color: col }), x, 2.7, z); };
+  const lamp = (x, z, col = 0xd8c08a) => { add(0.04, 0.6, 0.04, roomMat('#1b1b22', 0.2), x, 3.1, z); add(0.6, 0.3, 0.6, new THREE.MeshBasicMaterial({ color: col }), x, 2.7, z); };
   // 식탁 (seat: 1 이면 아래쪽(+z) 의자, 플레이어가 앉을 수 있다)
   const table = (x, z, wood, free, guest) => {
     add(1.6, 0.1, 1.0, wood, x, 0.86, z); for (const dx of [-0.7, 0.7]) for (const dz of [-0.4, 0.4]) add(0.07, 0.82, 0.07, wood, x + dx, 0.41, z + dz);
@@ -5386,7 +5483,7 @@ function textTex(lines, w, h, bg, fg, font) {
 function buildLandmarkRoom(key) {
   const W = 26, D = 20, ox = -560 - (roomSlot++) * 80, oz = -700;
   const g = new THREE.Group(); g.position.set(ox, 0, oz); g.visible = false; scene.add(g);
-  const room = { kind: 'lm_' + key, g, ox, oz, W, D, spots: [], npcs: [], acts: {}, spawn: { x: ox, z: oz + D / 2 - 2 }, camX: 7, camZ: 5, camH: 15 };
+  const room = { kind: 'lm_' + key, g, ox, oz, W, D, spots: [], npcs: [], acts: {}, spawn: { x: ox, z: oz + D / 2 - 2 }, camX: 7, camZ: 5, camH: 15, light: key === 'gwanghwamun' || key === 'sungnyemun' ? 0.75 : 0.5 };
   const add = (w, h, d, c, x, y, z, solid, k = 0.42) => { const o = new THREE.Mesh(box(w, h, d), typeof c === 'string' ? roomMat(c, k) : c); o.position.set(x, y, z); g.add(o); if (solid) addBox(ox + x - w / 2, oz + z - d / 2, ox + x + w / 2, oz + z + d / 2, 'furn'); return o; };
   const plane = (w, h, tex, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex })); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
   const person = (coat, pants, x, z, ry, extra) => { const p = makePerson(coat, pants, choice(SKINS), choice(HAIRS)); scene.remove(p.g); g.add(p.g); p.g.position.set(x, 0, z); p.g.rotation.y = ry; const n = Object.assign({ p, x, z, ph: rnd(0, 6) }, extra || {}); room.npcs.push(n); return p; };
@@ -5647,7 +5744,8 @@ function updateInside(dt) {
     if (inside.t >= 0.3) {
       room.g.visible = true; if (room.mctx && inside.sh) drawMenuBoard(room, inside.sh);
       player.pos.set(room.spawn.x, room.spawn.z); player.h = Math.PI; pm.g.visible = true;
-      hemi.color.set('#fff4e4'); hemi.groundColor.set('#6a5a4a'); hemi.intensity = 0.95;
+      hemi.color.set('#fff0dc'); hemi.groundColor.set('#4a3e34'); hemi.intensity = room.light || 0.55; sun.intensity = 0.3; sun.color.set('#fff0dc');
+      if (bloomPass) { bloomPass.strength = 0.12; bloomPass.threshold = 0.9; }
       camera.fov = 45; camera.near = 0.3; camera.updateProjectionMatrix();
       inside.phase = 'walk'; inside.t = 0; $('fadeFx').style.opacity = '0';
       if (room.onEnter) room.onEnter();
@@ -5726,7 +5824,9 @@ function updateHud(dt) {
   hud.hp.style.width = clamp(player.health / player.maxHealth * 100, 0, 100) + '%';
   $('stam').style.width = clamp(player.stam, 0, 100) + '%';
   const tc = player.tired; if ($('stambar').classList.contains('tired') !== tc) $('stambar').classList.toggle('tired', tc);
-  updateHurtFx(dt);
+  updateHurtFx(dt); updateCrosshair(dt);
+  if (!fpsActive() && isLocked()) unlockMouse();
+  { const lh = $('lockHint'), on = fpsActive() && !isLocked() && onFoot(); if (lh.hidden === on) lh.hidden = !on; }
   $('armorbar').hidden = !(player.armor > 0); $('armor').style.width = clamp(player.armor, 0, 100) + '%';
   const bl = Object.entries(player.buffs).map(([k, v]) => `${k === 'speed' ? '질주' : '맷집'} ${Math.ceil(v)}s`).join('|');
   if (lastHud.buffs !== bl) { lastHud.buffs = bl; $('buffs').innerHTML = ''; for (const t of bl ? bl.split('|') : []) { const sEl = document.createElement('span'); sEl.textContent = t; $('buffs').appendChild(sEl); } }
