@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const PORT = +process.env.PORT || 8080;
 const CHANNELS = 6;
 const MAX_PER_CH = 24;
-const TOPICS = new Set(['chat', 'shot', 'boom', 'hit']);
+const TOPICS = new Set(['chat', 'shot', 'boom', 'hit', 'jack']);
 const PAGE = path.join(__dirname, 'index.html');
 
 const server = http.createServer((req, res) => {

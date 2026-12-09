@@ -73,6 +73,21 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 .bar{width:150px;height:12px;background:rgba(0,0,0,.55);border:2px solid #000;position:relative}
 .bar i{position:absolute;inset:0;right:auto;width:100%;background:var(--dusk-1)}
 .bar.car i{background:var(--sea)}
+.bar.stam{height:8px}.bar.stam i{background:#ffd23f;transition:background .2s}.bar.stam.tired i{background:#ff8a1e}
+#hurtFx{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,0,40,0) 45%,rgba(200,0,30,.55) 78%,rgba(120,0,10,.9) 100%);z-index:2}
+#hurtFx.crit{background:radial-gradient(ellipse at center,rgba(255,0,40,.08) 25%,rgba(200,0,30,.7) 65%,rgba(90,0,8,.97) 100%)}
+#lowHp{position:fixed;left:50%;top:14%;transform:translateX(-50%);font-size:22px;color:#ff5a6e;text-shadow:2px 2px 0 #000;letter-spacing:2px;pointer-events:none;z-index:3}
+#lowHp[hidden]{display:none}
+#nickModal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,4,22,.72);z-index:20}
+#nickModal[hidden]{display:none}
+#nickModal .card{background:#170b2e;border:3px solid var(--dusk-1);box-shadow:8px 8px 0 #000;padding:22px 24px;width:min(380px,calc(100vw - 32px));display:flex;flex-direction:column;gap:14px;text-align:center}
+#nickModal h2{margin:0;font-size:24px;color:var(--dusk-3);font-weight:400}
+#nickModal p{margin:0;font-size:15px;color:#c9c2d6}
+#nickIn{font:inherit;font-size:22px;padding:8px 12px;background:#140a28;color:var(--ink);border:2px solid var(--sea);text-align:center;outline:none}
+#nickErr{min-height:18px;font-size:14px;color:#ff8a9a}
+#nickModal .row{display:flex;gap:10px;justify-content:center}
+#nickModal .row button{font-size:20px;padding:8px 20px;border:3px solid #000;box-shadow:4px 4px 0 #000;background:var(--dusk-1);color:#1a0a24}
+#nickModal .row button.alt{background:var(--panel);color:var(--ink);border-color:rgba(255,255,255,.35);box-shadow:none}
 .bar small{position:absolute;right:calc(100% + 8px);top:-4px;font-size:14px;white-space:nowrap;text-shadow:1px 1px 0 #000}
 #minimap{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:168px;height:168px;border-radius:50%;border:4px solid #000;box-shadow:0 0 0 3px var(--dusk-1);background:#160a2c}
 #hint{position:absolute;left:50%;bottom:calc(120px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);font-size:20px;background:var(--panel);padding:6px 14px;border:2px solid var(--sea);white-space:nowrap}
@@ -192,6 +207,17 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 <body>
 <canvas id="game" aria-label="게임 화면"></canvas>
 <div id="scan"></div>
+<div id="hurtFx"></div>
+<div id="lowHp" hidden>위험! 체력이 거의 없다</div>
+<div id="nickModal" hidden role="dialog" aria-label="닉네임 정하기">
+  <div class="card">
+    <h2>닉네임을 정해 줘</h2>
+    <p>같은 채널 사람들에게 머리 위 이름으로 보인다.</p>
+    <input id="nickIn" type="text" maxlength="12" autocomplete="off" placeholder="최대 12자" aria-label="닉네임">
+    <div id="nickErr" aria-live="polite"></div>
+    <div class="row"><button id="nickRand" type="button" class="alt">아무거나</button><button id="nickOk" type="button">시작하기</button></div>
+  </div>
+</div>
 
 <div id="hud" hidden>
   <div id="mission"><div id="mTitle"></div><div id="mText"></div><div id="mTimer"></div></div>
@@ -200,6 +226,7 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
     <div id="money">$0</div>
     <div id="stars" aria-label="수배 단계"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
     <div class="bar"><small>체력</small><i id="hp"></i></div>
+    <div class="bar stam" id="stambar"><small>기력</small><i id="stam"></i></div>
     <div class="bar armor" id="armorbar" hidden><small>조끼</small><i id="armor"></i></div>
     <div id="buffs"></div>
     <div class="bar car" id="carbar" hidden><small>차량</small><i id="carhp"></i></div>
@@ -271,7 +298,7 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
   </div>
   <div id="titleCh" hidden><span>접속할 채널</span><div class="chbtns" id="titleChBtns"></div></div>
   <div class="keys">
-    <b>WASD</b> 이동·운전 &nbsp; <b>E</b> 차 타기·내리기 &nbsp; <b>SPACE</b> 주먹·급브레이크<br>
+    <b>WASD</b> 이동·운전 &nbsp; <b>E</b> 차 타기·내리기 (길게: 조수석) &nbsp; <b>SPACE</b> 주먹·급브레이크<br>
     <b>클릭</b> 또는 <b>K</b> 공격 &nbsp; <b>TAB</b> 무기 선택 &nbsp; <b>F</b> 경적 &nbsp; <b>V</b> 시점 바꾸기<br>
     <b>SHIFT</b> 달리기·드리프트 &nbsp; <b>M</b> 지도 &nbsp; <b>N</b> 소리 &nbsp; <b>P</b> 일시정지<br>
     <b>O</b> 온라인 채널 &nbsp; <b>ENTER</b> 채팅
@@ -282,7 +309,9 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
   <div class="card">
     <h2>일시정지</h2>
     <div class="keys">
-      <b>WASD</b>/방향키 이동·운전<br><b>E</b> 차 타기·내리기 (사람이 탄 차도 뺏을 수 있음)<br>
+      <b>WASD</b>/방향키 이동·운전<br><b>E</b> 차 타기·내리기 (사람이 탄 차도, 다른 플레이어 차도 뺏을 수 있음)<br>
+      <b>E 길게</b> 조수석에 타기 · 차 안에서 길게 누르면 자리 바꾸기 (친구 차에 같이 타기)<br>
+      공원 옆 초록색 <b>따릉이</b> 자전거도 탈 수 있다. 자전거에서 <b>SHIFT</b>는 힘껏 페달 밟기(기력 소모)<br>
       <b>SPACE</b> 걸을 때 주먹, 운전할 때 급브레이크 · <b>SHIFT</b> 운전할 때 핸드브레이크(드리프트)<br>
       <b>클릭</b>/<b>K</b> 들고 있는 무기로 공격 &nbsp; <b>SHIFT</b> 달리기<br>
       <b>TAB</b> 무기 선택 · <b>1–9, 0, -, =</b> 바로 바꾸기 · <b>F</b> 운전 중 경적 · <b>V</b> 시점(위·3인칭·1인칭)<br>
@@ -1477,6 +1506,7 @@ const SPEC = {   // max: 최고속도(m/s, ×3.6 = km/h), acc: 가속, hand: 핸
   van:       { name: '승합차', max: 22, acc: 4.2, hand: 0.86, offs: [1.6, -1.6], r: 1.15, wheels: [[-1.0, 1.7], [1.0, 1.7], [-1.0, -1.7], [1.0, -1.7]], wr: 0.42 },
   ambulance: { name: '구급차', max: 26, acc: 5.4, hand: 0.9, offs: [1.6, -1.6], r: 1.15, wheels: [[-1.0, 1.7], [1.0, 1.7], [-1.0, -1.7], [1.0, -1.7]], wr: 0.42 },
   scooter:   { name: '배달 오토바이', max: 20, acc: 6.4, hand: 1.4, offs: [0.45, -0.45], r: 0.6, wheels: [[0, 0.75], [0, -0.7]], wr: 0.3, small: true },
+  bike:      { name: '따릉이', max: 6, acc: 2.2, hand: 1.5, offs: [0.4, -0.4], r: 0.55, wheels: [[0, 0.72], [0, -0.66]], wr: 0.36, small: true, bike: true },
   firetruck: { name: '소방차', max: 21, acc: 3.2, hand: 0.74, offs: [3.0, 0, -3.0], r: 1.35, wheels: [[-1.15, 3.0], [1.15, 3.0], [-1.15, -2.7], [1.15, -2.7]], wr: 0.55, big: true },
 };
 // 차종별 엔진음: 파형, 공회전/최고 회전 주파수, 기어 수, 필터, 음량
@@ -1493,6 +1523,7 @@ const ENGINE = {
   van:       { wave: 'square', idle: 33, top: 108, gears: 5, cut: 450, sub: 0.75, vol: 0.065 },
   ambulance: { wave: 'square', idle: 34, top: 115, gears: 5, cut: 480, sub: 0.7, vol: 0.065 },
   scooter:   { wave: 'sawtooth', idle: 95, top: 340, gears: 1, cut: 2600, sub: 0.15, vol: 0.05 },
+  bike:      { wave: 'triangle', idle: 30, top: 60, gears: 1, cut: 200, sub: 0, vol: 0 },
 };
 const geoCache = {};
 const G3 = (w, h, d) => geoCache[w + ',' + h + ',' + d] || (geoCache[w + ',' + h + ',' + d] = box(w, h, d));
@@ -1546,6 +1577,20 @@ function makeCarMesh(type, color) {
       parts.blue = P(0.55, 0.22, 0.4, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 }), 0.5, 2.5, 1.9, false);
     } else P(1.6, 0.08, 2.6, M('#2a2a33'), 0, 2.44, -0.4, false);
     for (const sx of [-0.7, 0.7]) { P(0.4, 0.22, 0.06, HEAD, sx, 0.95, 2.51, false); P(0.3, 0.35, 0.06, tail, sx, 1.1, -2.51, false); }
+  } else if (type === 'bike') {   // 서울시 공공자전거 따릉이 (초록·흰색) + 탈 사람
+    const grn = M('#3fae49'), wht = M('#f2f2f2');
+    parts.body = P(0.1, 0.1, 1.15, grn, 0, 0.72, 0.02);                 // 윗대
+    P(0.1, 0.62, 0.1, grn, 0, 0.55, -0.22); P(0.1, 0.1, 0.62, grn, 0, 0.36, -0.4, false);   // 안장대·체인대
+    P(0.1, 0.72, 0.1, wht, 0, 0.62, 0.62);                                // 앞 포크
+    P(0.62, 0.06, 0.06, M('#1b1b22'), 0, 1.02, 0.6, false);               // 핸들
+    P(0.4, 0.22, 0.36, grn, 0, 0.92, 0.82, false);                        // 앞 바구니
+    P(0.24, 0.08, 0.36, M('#1b1b22'), 0, 0.92, -0.28, false);             // 안장
+    P(0.36, 0.05, 0.4, wht, 0, 0.82, -0.62, false);                       // 짐받이
+    P(0.14, 0.1, 0.05, HEAD, 0, 0.85, 1.02, false); P(0.12, 0.08, 0.05, tail, 0, 0.78, -0.84, false);
+    const rd = makePerson('#1b1b22', '#2b3d6b', '#e8b98e', '#1b1210', '#ff3ea5', true);
+    scene.remove(rd.g); rd.g.position.set(0, 0.0, -0.05); ch.add(rd.g);
+    rd.armL.rotation.x = rd.armR.rotation.x = -1.0; rd.inner.rotation.x = 0.18;
+    parts.rider = rd; parts.bikeRider = true;
   } else if (type === 'scooter') {   // 배달 오토바이 + 운전자
     P(0.42, 0.3, 1.3, M('#e8e8ee'), 0, 0.5, 0);
     parts.body = P(0.48, 0.85, 0.28, M(color), 0, 0.9, 0.55);
@@ -1589,22 +1634,22 @@ function makeCarMesh(type, color) {
   // 운전석 문 (앞쪽 경첩, 차체와 함께 서스펜션을 따라 움직임). [경첩x, 경첩z, 길이, 높이중심, 높이, 반폭, 좌석x, 좌석z]
   const DOOR = { bus: [-1.26, 5.15, 1.15, 1.6, 2.6, 1.25, 0.7, 4.3], porter: [0.95, 2.62, 1.3, 1.3, 1.4, 0.95, 0.45, 1.9], firetruck: [1.26, 4.35, 1.2, 1.7, 1.8, 1.25, 0.6, 3.2],
     hatch: [0.88, 0.75, 1.1, 0.78, 0.6, 0.88, 0.4, 0.0], suv: [1.05, 1.05, 1.4, 1.0, 0.8, 1.05, 0.45, 0.1], van: [1.0, 1.95, 1.0, 1.3, 1.4, 1.0, 0.45, 1.2], ambulance: [1.0, 1.95, 1.0, 1.3, 1.4, 1.0, 0.45, 1.2],
-    scooter: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.15] };
+    scooter: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.15], bike: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.1] };
   const dd = DOOR[type] || [1.0, 0.95, 1.35, 0.85, 0.62, 1.0, 0.45, 0.1];
   const dside = Math.sign(dd[0]);
   {
     const dpiv = new THREE.Group(); dpiv.position.set(dd[0], 0, dd[1]); ch.add(dpiv);
     const dmat = type === 'police' || type === 'ambulance' ? M('#f6f6f8') : type === 'porter' ? M('#2b5fd9') : type === 'firetruck' ? M('#d6271f') : M(color);
-    if (type !== 'scooter') mk(G3(0.08, dd[4], dd[2]), dmat, dside * 0.05, dd[3], -dd[2] / 2, dpiv, false);
+    if (type !== 'scooter' && type !== 'bike') mk(G3(0.08, dd[4], dd[2]), dmat, dside * 0.05, dd[3], -dd[2] / 2, dpiv, false);
     if (type === 'bus') mk(G3(0.06, 1.5, dd[2] * 0.8), GLASS, dside * 0.06, dd[3] + 0.3, -dd[2] / 2, dpiv, false);
-    else if (!['porter', 'firetruck', 'scooter', 'van', 'ambulance'].includes(type)) mk(G3(0.06, 0.5, dd[2] * 0.8), GLASS, dside * 0.05, dd[3] + dd[4] / 2 + 0.27, -dd[2] / 2 - 0.05, dpiv, false);
+    else if (!['porter', 'firetruck', 'scooter', 'bike', 'van', 'ambulance'].includes(type)) mk(G3(0.06, 0.5, dd[2] * 0.8), GLASS, dside * 0.05, dd[3] + dd[4] / 2 + 0.27, -dd[2] / 2 - 0.05, dpiv, false);
     parts.door = { piv: dpiv, side: dside, amt: 0, stand: [dside * (dd[5] + 0.9), dd[1] - dd[2] * 0.55], seat: [dd[6], dd[7]] };
   }
   { const fzMax = Math.max(...sp.wheels.map(w => w[1])) + sp.wr + (sp.small ? 0.2 : 0.7); const bm = new THREE.Mesh(beamGeoN, beamMat); bm.position.set(0, 0.08, fzMax); if (sp.small) bm.scale.set(0.45, 1, 0.7); bm.renderOrder = 2; g.add(bm); parts.beam = bm; }
   const wg = geoCache['w' + sp.wr] || (geoCache['w' + sp.wr] = new THREE.CylinderGeometry(sp.wr, sp.wr, 0.34, 8).rotateZ(Math.PI / 2));
   for (const [x, z] of sp.wheels) {
     const piv = new THREE.Group(); piv.position.set(x, sp.wr, z); g.add(piv); parts.pivots.push(piv);
-    parts.wheels.push(mk(wg, TIRE, 0, 0, 0, piv));
+    const wm = mk(wg, TIRE, 0, 0, 0, piv); if (sp.bike) wm.scale.x = 0.22; parts.wheels.push(wm);
     if (z > 0) parts.fronts.push(piv);
   }
   ch.traverse(o => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial && !o.material.map && o.material.emissive.getHex() === 0) o.material = paintOf(o.material); });
@@ -1645,6 +1690,7 @@ const SUSP = {   // k: 스프링 세기, d: 감쇠, pitch/roll: 가감속·코�
   van:    { k: 75, d: 8, pitch: 0.0045, roll: 0.007, travel: 0.25 },
   ambulance: { k: 75, d: 8, pitch: 0.0045, roll: 0.007, travel: 0.25 },
   scooter: { k: 160, d: 14, pitch: 0.006, roll: -0.02, travel: 0.12 },   // 오토바이는 코너 안쪽으로 눕는다
+  bike:    { k: 170, d: 14, pitch: 0.004, roll: -0.024, travel: 0.1 },
 };
 function syncCar(c, dt) {
   const P = c.parts, g = P.g, cfg = SUSP[c.type];
@@ -1677,7 +1723,7 @@ function syncCar(c, dt) {
     s.ax += (clamp(ax, -60, 60) - s.ax) * k; s.az += (clamp(az, -60, 60) - s.az) * k;
     const aFwd = s.ax * fx + s.az * fz, aLeft = s.ax * lx + s.az * lz;
     const tPitch = clamp(-aFwd * cfg.pitch, -0.12, 0.12) - Math.atan2((nf ? front / nf : base) - (nr ? rear / nr : base), wb);
-    const tRoll = clamp(aLeft * cfg.roll, c.type === 'scooter' ? -0.45 : -0.14, c.type === 'scooter' ? 0.45 : 0.14) + Math.atan2((nl ? left / nl : base) - (nrr ? right / nrr : base), tr) * -1;
+    const tRoll = clamp(aLeft * cfg.roll, c.small ? -0.45 : -0.14, c.small ? 0.45 : 0.14) + Math.atan2((nl ? left / nl : base) - (nrr ? right / nrr : base), tr) * -1;
     // 노면 진동 (풀밭·보도에서 더 거칠게)
     const rough = (base > 0.05 ? 0.012 : 0.004) * Math.min(1, Math.abs(c.fs) / 20);
     s.vh += (Math.random() - 0.5) * rough * 60 * dt * 60;
@@ -1704,7 +1750,8 @@ function syncCar(c, dt) {
   for (const f of P.fronts) f.rotation.y = (c.steerA || 0) * 0.5;
   for (const w of P.wheels) w.rotation.x += (c.lock ? 0 : c.fs) * dt / c.wr;   // 급브레이크 때 바퀴가 잠김
   if (P.door) P.door.piv.rotation.y = -P.door.side * 1.15 * P.door.amt;
-  if (P.rider) P.rider.g.visible = !!c.driver && c.alive;
+  if (P.rider) P.rider.g.visible = !!c.driver && c.alive && !(c === player.inCar && camMode === 2);
+  if (P.bikeRider && c.driver) { c.pedal = (c.pedal || 0) + Math.max(0, c.fs) * dt * 1.6; const a = Math.sin(c.pedal) * 0.75; P.rider.legL.rotation.x = -0.9 + a; P.rider.legR.rotation.x = -0.9 - a; }
   if (P.tail) P.tail.emissiveIntensity = (c.ebrake || c.handbrake || (c.throttle < 0 && c.fs > 0.5)) && c.alive ? 3.2 : 0.5 + 0.8 * nightK;
   if (P.beam) P.beam.visible = c.alive && (!!c.driver || c === player.inCar);
 }
@@ -2215,6 +2262,8 @@ function sfx(k) {
   else if (k === 'cricket') { for (let i = 0; i < 6; i++) setTimeout(() => AC && tone('square', 4200, 4300, 0.025, 0.008), i * 45); }
   else if (k === 'camera') tone('sine', 1200, 1600, 0.06, 0.05);
   else if (k === 'boom') { noise(1.1, 0.8, 400); tone('sawtooth', 90, 30, 0.9, 0.3); }
+  else if (k === 'bell') { for (let i = 0; i < 6; i++) setTimeout(() => AC && tone('sine', i % 2 ? 2960 : 2350, i % 2 ? 2900 : 2300, 0.09, 0.07), i * 55); }
+  else if (k === 'heart') { tone('sine', 62, 40, 0.13, 0.5); setTimeout(() => AC && tone('sine', 55, 36, 0.16, 0.4), 170); }
   else if (k === 'door') { noise(0.09, 0.4, 450); tone('sine', 150, 60, 0.12, 0.3); }
   else if (k === 'shotgun') { noise(0.3, 0.8, 1400); tone('square', 140, 40, 0.14, 0.2); }
   else if (k === 'click') tone('square', 900, 700, 0.03, 0.06);
@@ -2297,7 +2346,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const wi = W_KEYS.indexOf(e.code);
   if (wi >= 0 && state === 'play' && !player.inCar) selectWeapon(wi);
-  keys[e.code] = true; pressed.add(e.code); initAudio();
+  keys[e.code] = true; if (e.code === 'KeyE') eDown(); else pressed.add(e.code); initAudio();
   if (e.code === 'KeyN') toggleMute();
   if (e.code === 'KeyF' && state === 'play') hornOn();
   if (e.code === 'KeyM' && state === 'play') openMap();
@@ -2306,6 +2355,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => {
   keys[e.code] = false;
+  if (e.code === 'KeyE') eUp();
   if (e.code === 'KeyF') hornOff();
   if (e.code === 'Tab' && wheelOpen && wheelHeld && performance.now() - wheelOpenedAt > 280) closeWheel(true);
 });
@@ -2339,8 +2389,8 @@ if (isTouch) {
     const k = b.dataset.k;
     if (k === 'Tab') { b.addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); openWheel(false); }); return; }
     if (k === 'KeyF') { b.addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); hornOn(); }); b.addEventListener('pointerup', hornOff); b.addEventListener('pointercancel', hornOff); return; }
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[k] = true; pressed.add(k); initAudio(); b.setPointerCapture(e.pointerId); });
-    const up = () => { keys[k] = false; };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[k] = true; if (k === 'KeyE') eDown(); else pressed.add(k); initAudio(); b.setPointerCapture(e.pointerId); });
+    const up = () => { keys[k] = false; if (k === 'KeyE') eUp(); };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
   });
 }
@@ -2932,7 +2982,7 @@ function obstacleAhead(c) {
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   const test = (x, z, len, w) => { const rx = x - c.pos.x, rz = z - c.pos.y; const f = rx * fx + rz * fz; if (f < 0.5 || f > len) return false; return Math.abs(rx * fz - rz * fx) < w; };
   for (const o of cars) if (o !== c && Math.abs(o.pos.x - c.pos.x) < 13 && Math.abs(o.pos.y - c.pos.y) < 13 && test(o.pos.x, o.pos.y, 10, 2.6)) return true;
-  if (!player.inCar && test(player.pos.x, player.pos.y, 7, 1.8)) return true;
+  if (onFoot() && test(player.pos.x, player.pos.y, 7, 1.8)) return true;
   for (const p of peds) if (p.state !== 'ko' && Math.abs(p.pos.x - c.pos.x) < 8 && Math.abs(p.pos.y - c.pos.y) < 8 && test(p.pos.x, p.pos.y, 6, 1.6)) return true;
   return false;
 }
@@ -3001,18 +3051,18 @@ function carPhysics(c, dt) {
   c.lock = !!c.ebrake && Math.abs(fs) > 2;
   // 조향: 핸들을 천천히 돌리고 빨리 푼다. 빠를수록 덜 꺾인다
   const want = c.steer || 0, cur = c.steerA || 0;
-  const rate = ((Math.abs(want) < Math.abs(cur) || Math.sign(want) !== Math.sign(cur)) ? 4.2 : 2.4) * (c === player.inCar ? 1 : 2.5);
+  const rate = ((Math.abs(want) < Math.abs(cur) || Math.sign(want) !== Math.sign(cur)) ? 5.5 : 3.2) * (c === player.inCar ? 1 : 2.5);
   c.steerA = cur + clamp(want - cur, -rate * dt, rate * dt);
-  const maxA = (c.big ? 0.66 : 0.6) * Math.min(1.25, c.hand) / (1 + Math.abs(fs) / 10);
+  const maxA = (c.big ? 0.66 : 0.6) * Math.min(1.25, c.hand) / (1 + Math.abs(fs) / 13);
   const delta = c.steerA * maxA;
   // 회전 속도 = 속도 × tan(조향각) / 축거, 차체가 무거울수록 늦게 따라온다
   let yawT = fs * Math.tan(delta) / c.wb;
   if (c.handbrake && Math.abs(fs) > 3) yawT *= 1.6;
   if (c.lock) yawT *= 0.3;
   // 접지 한계를 넘는 회전은 막는다 (언더스티어). 사이드브레이크를 당기면 일부러 미끄러진다
-  const gripN = 10.5 * Math.min(1.2, c.hand) * weatherGrip();
-  if (!c.handbrake) { const lim = gripN * 1.15 / Math.max(3, Math.abs(fs)); yawT = clamp(yawT, -lim, lim); }
-  c.yaw = (c.yaw || 0) + (yawT - (c.yaw || 0)) * Math.min(1, dt * (c.big ? 3.5 : c.small ? 9 : 6));
+  const gripN = 13 * Math.min(1.2, c.hand) * (0.4 + 0.6 * weatherGrip());
+  if (!c.handbrake) { const lim = gripN * 1.3 / Math.max(3, Math.abs(fs)); yawT = clamp(yawT, -lim, lim); }
+  c.yaw = (c.yaw || 0) + (yawT - (c.yaw || 0)) * Math.min(1, dt * (c.big ? 4.5 : c.small ? 10 : 8));
   const vx0 = fx * fs + lx * ss, vz0 = fz * fs + lz * ss;
   c.h += c.yaw * dt;
   fx = Math.sin(c.h); fz = Math.cos(c.h); lx = fz; lz = -fx;
@@ -3047,7 +3097,7 @@ function crashDamage(c, impact, x, z) {
   puff('spark', x, 1, z, 5, 4, 4, 0.25, 0.4);
   if (c === player.inCar) { sfx('crash'); if (impact > 11) sfx('glass'); shake = Math.min(1.2, shake + impact * 0.03); if (impact > 12) scareNear(x, z, 10, 'startle'); }
   else sfxAt('crash', x, z, 0.8, 70);
-  if (c === player.inCar && c.type === 'scooter' && impact > 10 && state === 'play') { hornOff(); exitCar(true); hurtPlayer(impact * 0.9); say('오토바이에서 튕겨 나갔다!'); }
+  if (c === player.inCar && c.small && impact > (c.type === 'bike' ? 7 : 10) && state === 'play') { hornOff(); exitCar(true); hurtPlayer(impact * 0.9); say(c.type === 'bike' ? '자전거에서 넘어졌다!' : '오토바이에서 튕겨 나갔다!'); }
   if (c.susp) { c.susp.vh += Math.min(3, impact * 0.08); c.susp.vr += rnd(-1, 1) * Math.min(2.5, impact * 0.06); c.susp.vp += rnd(-1, 1) * Math.min(2, impact * 0.05); }
 }
 let shake = 0;
@@ -3089,7 +3139,7 @@ function explodeCar(c) {
   c.vel.y += 0; c.driver = c.driver === 'player' ? 'player' : null;
   const r = 9;
   if (player.inCar === c) { exitCar(true); hurtPlayer(200); }
-  else if (!player.inCar && Math.hypot(player.pos.x - c.pos.x, player.pos.y - c.pos.y) < r) hurtPlayer(60);
+  else if (onFoot() && Math.hypot(player.pos.x - c.pos.x, player.pos.y - c.pos.y) < r) hurtPlayer(60);
   for (const p of peds) if (p.state !== 'ko' && Math.hypot(p.pos.x - c.pos.x, p.pos.y - c.pos.y) < r) koPed(p, p.pos.x - c.pos.x, p.pos.y - c.pos.y, 10, false);
   scareNear(c.pos.x, c.pos.y, 28, 'mix');
   if (player.act && player.act.car === c) cancelAct();
@@ -3500,7 +3550,7 @@ function updateProjectiles(dt) {
     for (const c of cars) if (c.alive && c.health > 0 && Math.hypot(c.pos.x - f.x, c.pos.y - f.z) < f.r + 1) c.health = 0;
     for (const p of peds) if (p.state !== 'ko' && Math.hypot(p.pos.x - f.x, p.pos.y - f.z) < f.r) koPed(p, p.pos.x - f.x, p.pos.y - f.z, 4, f.byPlayer);
     for (const c of cops) if (c.state !== 'ko' && Math.hypot(c.pos.x - f.x, c.pos.y - f.z) < f.r) koCop(c, c.pos.x - f.x, c.pos.y - f.z, 4, f.byPlayer);
-    if (!player.inCar && Math.hypot(player.pos.x - f.x, player.pos.y - f.z) < f.r) hurtPlayer(dt * 22);
+    if (onFoot() && Math.hypot(player.pos.x - f.x, player.pos.y - f.z) < f.r) hurtPlayer(dt * 22);
   }
 }
 function fireArea(x, z) {
@@ -3525,7 +3575,7 @@ function explodeAt(x, z, r, byPlayer) {
     if (d < r * 0.4) explodeCar(c); else c.health -= 160 * k;
   }
   for (const o of breakables) if (!o.broken && Math.hypot(o.x - x, o.z - z) < r) breakIt(o, (o.x - x) * 4, (o.z - z) * 4, null);
-  if (!player.inCar) { const d = near(player.pos.x, player.pos.y); if (d >= 0) hurtPlayer(70 * (1 - d / r) + 10); }
+  if (onFoot()) { const d = near(player.pos.x, player.pos.y); if (d >= 0) hurtPlayer(70 * (1 - d / r) + 10); }
   scareNear(x, z, 32, 'mix');
   if (byPlayer) crime(2);
 }
@@ -3564,6 +3614,7 @@ const HORN = {   // 차종별 경적: 주파수들, 파형, 필터
   van: { f: [395, 475], wave: 'square', cut: 1900 }, ambulance: { f: [470, 590], wave: 'square', cut: 2400 },
   porter: { f: [350], wave: 'square', cut: 1300 }, bus: { f: [220, 277], wave: 'sawtooth', cut: 1150 },
   firetruck: { f: [175, 220, 262], wave: 'sawtooth', cut: 1000 }, scooter: { f: [880], wave: 'square', cut: 4200 },
+  bike: { f: [2350, 2960], wave: 'sine', cut: 9000, trill: true },
 };
 let hornNode = null;
 function hornNodes(type, vol) {
@@ -3580,6 +3631,7 @@ function hornStop(n, at) {
 }
 function hornOn() {
   if (!AC || muted || hornNode || !player.inCar) return;
+  if (player.inCar.type === 'bike') { sfx('bell'); return; }
   hornNode = hornNodes(player.inCar.type, 0.1);
   const c = player.inCar, fx = Math.sin(c.h), fz = Math.cos(c.h);
   for (const p of peds) {   // 앞에 있는 사람들이 놀란다
@@ -3775,7 +3827,110 @@ function carLocal(c, lx, lz) {   // 차 기준 좌표 → 월드 (x: 왼쪽, z: 
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   return [c.pos.x + fz * lx + fx * lz, c.pos.y - fx * lx + fz * lz];
 }
+// ---- 걷는 중인지 (운전석도 조수석도 아님)
+const onFoot = () => !player.inCar && !player.seat;
+// ---- E 짧게/길게
+let eT0 = 0, eHold = false, eUsed = false;
+function eDown() { eT0 = gtime; eHold = true; eUsed = false; }
+function eUp() { if (eHold && !eUsed) pressed.add('KeyE'); eHold = false; }
+// ---- 기력 (달리기·자전거 힘껏 밟기)
+player.stam = 100; player.tired = false; player.stamIdle = 0;
+function staminaUse(dt, want) {
+  if (want && !player.tired && player.stam > 0) {
+    player.stam = Math.max(0, player.stam - dt * 9); player.stamIdle = 0;
+    if (player.stam <= 0) { player.tired = true; say('숨이 차다… 잠깐 쉬어야겠다.'); }
+    return true;
+  }
+  player.stamIdle += dt;
+  if (player.stamIdle > 0.8) player.stam = Math.min(100, player.stam + dt * (player.tired ? 10 : 15));
+  if (player.tired && player.stam >= 30) player.tired = false;
+  return false;
+}
+// ---- 조수석
+player.seat = null;   // { car } 이 화면의 차, 또는 { peer } 다른 플레이어의 차
+function nearestSeatTarget() {
+  let best = null, bd = 5;
+  for (const c of cars) {
+    if (!c.alive || c.burnT > 0 || c.type === 'bike' || c === player.inCar) continue;
+    const d = Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y); if (d < bd) { bd = d; best = { car: c }; }
+  }
+  for (const q of remotes.values()) {
+    if (!q.car || q.ride || SPEC[q.car].bike || q.down) continue;
+    const d = Math.hypot(q.x - player.pos.x, q.z - player.pos.y); if (d < bd) { bd = d; best = { peer: q.peer }; }
+  }
+  return best;
+}
+function takeSeat(t) {
+  cancelAct(); hornOff();
+  player.seat = t; player.mesh.g.visible = false; sfx('door'); net.last = '';
+  if (t.car) {
+    const c = t.car;
+    if (c.driver === 'npc') { c.cruise = Math.min(c.cruise || 10, 10); say(choice(['기사님: 어… 어디 가세요?', '운전자: 뭐, 뭐예요?!', '운전자: 같이 가자고요? 그래요…'])); }
+    else if (c.driver === 'police') { crime(1); say('경찰차 뒷좌석에 스스로 탔다…?'); }
+    else say('조수석에 탔다. E 길게: 운전석으로');
+  } else {
+    const q = remotes.get(t.peer); say((q ? remoteName(q) : '친구') + ' 님 차에 같이 탔다. E: 내리기');
+  }
+}
+function leaveSeat(force) {
+  const t = player.seat; if (!t) return;
+  let x, z, h, sp = 0;
+  if (t.car) { x = t.car.pos.x; z = t.car.pos.y; h = t.car.h; sp = Math.abs(t.car.fs); }
+  else { const q = remotes.get(t.peer); if (q) { x = q.x; z = q.z; h = q.h; sp = Math.abs(q.s); } else { x = player.pos.x; z = player.pos.y; h = player.h; } }
+  if (!force && sp > 9) { say('너무 빨라서 못 내린다.'); return; }
+  const lx = Math.cos(h), lz = -Math.sin(h);
+  player.pos.set(x - lx * 2.4, z - lz * 2.4); resolveCircle(player.pos, 0.5);
+  player.h = h; player.seat = null; player.mesh.g.visible = true; sfx('door'); net.last = '';
+}
+function longE() {
+  if (state !== 'play' || player.act) return;
+  if (player.seat) {   // 조수석 → 운전석
+    const c = player.seat.car;
+    if (!c) { say('친구 차에서는 운전석으로 옮길 수 없다.'); return; }
+    if (c.driver) { say('운전석에 사람이 있다.'); return; }
+    player.seat = null; finishEnter(c); say('운전석으로 옮겼다.');
+    return;
+  }
+  if (player.inCar) {   // 운전석 → 조수석
+    const c = player.inCar;
+    if (c.small) { say('여기엔 다른 자리가 없다.'); return; }
+    hornOff(); c.driver = null; c.throttle = 0; c.steer = 0; c.handbrake = false;
+    player.inCar = null; takeSeat({ car: c });
+    return;
+  }
+  const t = nearestSeatTarget();
+  if (t) takeSeat(t); else say('근처에 탈 수 있는 차가 없다.');
+}
+function updateSeat(dt) {
+  const t = player.seat;
+  if (t.car) {
+    const c = t.car;
+    if (!cars.includes(c) || (!c.alive && !(c.fireT > 0))) { leaveSeat(true); return; }
+    if (c.burnT > 0 && state === 'play') { leaveSeat(true); say('불이 붙었다! 뛰어내렸다.'); return; }
+    player.pos.copy(c.pos); player.h = c.h;
+  } else {
+    const q = remotes.get(t.peer);
+    if (!q || !q.car) { leaveSeat(true); return; }
+    player.pos.set(q.x, q.z); player.h = q.h;
+  }
+  player.mesh.g.visible = false;
+  player.shootCD -= dt; player.punchT -= dt;
+  if ((kd('KeyK') || mouseDown) && player.shootCD <= 0 && !weapon().melee && state === 'play') useWeapon();
+}
+function seatView() {   // 카메라가 따라갈 차 (조수석일 때)
+  const t = player.seat; if (!t) return null;
+  if (t.car) return t.car;
+  const q = remotes.get(t.peer); if (!q) return null;
+  const sp = SPEC[q.car] || SPEC.sedan;
+  return { pos: { x: q.x, y: q.z }, vel: { x: Math.sin(q.h) * q.s, y: Math.cos(q.h) * q.s }, fs: q.s, h: q.h, big: !!sp.big, small: !!sp.small, parts: q.parts };
+}
 function enterCar() {
+  { let rq = null, rd = 5;   // 다른 플레이어의 차가 가장 가까우면 그 차를 뺏는다
+    for (const q of remotes.values()) { if (!q.car || q.ride || q.down || Math.abs(q.s) > 6) continue; const d = Math.hypot(q.x - player.pos.x, q.z - player.pos.y); if (d < rd) { rd = d; rq = q; } }
+    if (rq) {
+      let closer = false; for (const c of cars) if (c.alive && c.burnT <= 0 && Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y) < rd) closer = true;
+      if (!closer) { jackRemote(rq); return; }
+    } }
   let best = null, bd = 5;
   for (const c of cars) { if (!c.alive || c.burnT > 0) continue; const d = Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y); if (d < bd) { bd = d; best = c; } }
   if (!best) return;
@@ -3783,7 +3938,15 @@ function enterCar() {
   player.act = { type: 'enter', car: best, phase: 'walk', t: 0, jacked: false };
   setText(hud.hint, 'hint', '');
 }
+function jackRemote(q) {   // 다른 플레이어를 차에서 끌어낸다
+  const c = createCar(q.car, q.cc, q.x, q.z, q.h); c.remoteJack = true; c.hold = true;
+  q.hideCarT = gtime + 4;
+  emitSafe('jack', { to: q.peer });
+  player.act = { type: 'enter', car: c, phase: 'walk', t: 0, jacked: false };
+  setText(hud.hint, 'hint', '');
+}
 function jackDriver(c) {   // 운전자를 끌어낸다
+  if (c.remoteJack) { c.remoteJack = false; c.hold = false; sfx('punch'); return; }
   const D = c.parts.door, [x, z] = carLocal(c, D.stand[0] + D.side * 0.9, D.stand[1] - 0.8);
   if (c.driver === 'police') { c.crew = Math.max(1, c.crew || 0); c.hold = false; deployCops(c); crime(2); }
   else {
@@ -3836,7 +3999,7 @@ function updateCarAction(dt) {
     } else if (a.phase === 'open') {   // 문을 연다
       player.pos.set(sx, sz); player.h = Math.atan2(ex - sx, ez - sz);
       D.amt = Math.min(1, a.t / 0.22); animPerson(pm, 0, 0); pm.armL.rotation.x = -1.3 * D.amt;
-      if (a.t >= 0.24) next(c.driver === 'npc' || c.driver === 'police' ? 'jack' : 'in');
+      if (a.t >= 0.24) next(c.driver === 'npc' || c.driver === 'police' || c.remoteJack ? 'jack' : 'in');
     } else if (a.phase === 'jack') {   // 운전자를 끌어낸다
       if (!a.jacked) { a.jacked = true; jackDriver(c); }
       player.pos.set(sx, sz);
@@ -4041,7 +4204,7 @@ function updateBullets(dt) {
       if (dead) break;
       if (b.kind === 'taser') continue;
       for (const c of cars) {
-        if (!c.alive || c === player.inCar) continue;
+        if (!c.alive || c === player.inCar || (player.seat && c === player.seat.car && b.owner === 'player')) continue;
         const dx = b.x - c.pos.x, dz = b.z - c.pos.y; if (dx * dx + dz * dz > (c.big ? 30 : 6.5)) continue;
         c.health -= b.dmg * 0.28; puff('spark', b.x, 1.2, b.z, 3, 3, 3, 0.2, 0.25); dead = true;
         if (Math.random() < 0.3) sfxAt('glass', b.x, b.z, 0.8, 50); else sfxAt('clang', b.x, b.z, 0.5, 50);
@@ -4096,6 +4259,7 @@ function goDown(kind) {
 }
 let downKind = '';
 function respawn() {
+  if (player.seat) leaveSeat(true);
   if (player.inCar) exitCar(true);
   const loc = downKind === 'busted' ? S.police : S.hospital;
   player.pos.set(loc.x, loc.z + 1); player.h = Math.PI; player.health = player.maxHealth; player.armor = 0; if (job) endTaxiJob();
@@ -4154,6 +4318,9 @@ function applyPresence(p) {
   const relab = !r.label || coat !== r.coat || nick !== r.nick;
   r.coat = coat; r.nick = nick;
   r.tx = num(q.x, -200, FAR_X + 300); r.tz = num(q.z, -300, 1300); r.th = num(q.h, -100, 100);
+  const ride = typeof q.ride === 'string' ? q.ride.slice(0, 64) : '';
+  if (ride && ride === net.myPeer && r.ride !== ride) sysChat(remoteName(r) + ' 님이 내 차에 탔다.');
+  r.ride = ride;
   r.age = 0; r.s = num(q.s, -60, 60); r.mv = q.mv ? 1 : 0; r.pvp = !!q.pvp; r.down = !!q.dn; r.ch = q.ch;
   const car = typeof q.car === 'string' && SPEC[q.car] ? q.car : '', cc = HEX.test(q.cc) ? q.cc : '#888888';
   if (!r.seen) { r.x = r.tx; r.z = r.tz; r.h = r.th; r.seen = true; }
@@ -4206,6 +4373,19 @@ function onBoom(msg) {
   if (net.pvp && d.pvp && dp < r) hurtPlayer(40 * (1 - dp / r) + 10);
 }
 let hitBudget = 0;
+let jackedT = -9;
+function onJack(msg) {   // 다른 플레이어가 내 차를 뺏었다
+  if (msg.sameTab) return;
+  const d = msg.data || {}; if (!net.myPeer || d.to !== net.myPeer || state !== 'play') return;
+  const q = remotes.get(msg.peer); const c = player.inCar;
+  if (!q || !c || gtime - jackedT < 3) return;
+  if (Math.hypot(q.x - c.pos.x, q.z - c.pos.y) > 12 || Math.abs(c.fs) > 8) return;
+  jackedT = gtime; hornOff();
+  exitCar(true); removeCar(c);
+  shake = Math.min(1.2, shake + 0.6); sfx('punch');
+  say(remoteName(q) + ' 님이 내 차를 빼앗았다!');
+  sysChat(remoteName(q) + ' 님이 차를 빼앗아 갔다.');
+}
 function onHit(msg) {
   if (msg.sameTab) return;
   const d = msg.data || {}; if (!net.myPeer || d.to !== net.myPeer || !net.pvp || state !== 'play') return;
@@ -4243,7 +4423,7 @@ async function joinChannel(n) {
       const r = await net.lobby.join('ch-' + n);
       net.r = r; net.ch = n; net.joinedAt = gtime;
       r.onPeers(onRoomPeers, () => { if (net.r === r) { net.r = null; net.ch = 0; for (const k of [...remotes.keys()]) dropRemote(k); netStatus(); } });
-      r.on('chat', onChat); r.on('shot', onShot); r.on('boom', onBoom); r.on('hit', onHit);
+      r.on('chat', onChat); r.on('shot', onShot); r.on('boom', onBoom); r.on('hit', onHit); r.on('jack', onJack);
       r.onConnection(() => netStatus());
       sysChat(`채널 ${n}에 들어왔다. Enter로 채팅, O로 채널 메뉴.`);
     }
@@ -4263,7 +4443,10 @@ function sendPresence(dt) {
     x: +(c ? c.pos.x : player.pos.x).toFixed(2), z: +(c ? c.pos.y : player.pos.y).toFixed(2), h: +(c ? c.h : player.h).toFixed(3),
     s: +(c ? c.fs : 0).toFixed(1), mv: !c && player.moving > 0.3 ? 1 : 0, car: c ? c.type : '', cc: c ? c.color || '#888888' : '',
     col: myCoat, nick: net.nick, pvp: net.pvp, dn: state === 'down' ? 1 : 0,
+    ride: player.seat && player.seat.peer ? player.seat.peer : '',
   };
+  if (player.seat && player.seat.car) { const sc = player.seat.car; p.car = sc.type; p.cc = sc.color || '#888888'; p.s = +sc.fs.toFixed(1); p.h = +sc.h.toFixed(3); }
+  if (p.ride) { p.car = ''; p.mv = 0; }
   const key = JSON.stringify(p); if (key === net.last) return; net.last = key;
   net.r.presence(p).catch(() => {});
 }
@@ -4278,22 +4461,26 @@ function netUpdate(dt) {
       r.tx += Math.sin(r.th) * r.s * dt; r.tz += Math.cos(r.th) * r.s * dt;
     }
     r.x += (r.tx - r.x) * k; r.z += (r.tz - r.z) * k; r.h += wrapA(r.th - r.h) * k;
+    if (r.ride) {   // 누군가의 차에 같이 타고 있다
+      const tgt = r.ride === net.myPeer ? (player.inCar ? { x: player.inCar.pos.x, z: player.inCar.pos.y } : null) : remotes.get(r.ride);
+      if (tgt) { r.x = tgt.x; r.z = tgt.z; }
+    }
     const gy = groundY(r.x, r.z);
     if (r.parts) {
-      r.parts.g.visible = true; r.parts.g.position.set(r.x, gy, r.z); r.parts.g.rotation.y = r.h;
+      r.parts.g.visible = !(r.hideCarT > gtime); r.parts.g.position.set(r.x, gy, r.z); r.parts.g.rotation.y = r.h;
       for (const w of r.parts.wheels) w.rotation.x += r.s * dt / 0.42;
     }
     if (r.person) {
-      r.person.g.visible = !r.car;
+      r.person.g.visible = !r.car && !r.ride;
       r.person.g.position.set(r.x, gy, r.z); r.person.g.rotation.y = r.h;
       r.ph += dt * 10 * r.mv; animPerson(r.person, r.ph, r.mv);
       r.person.inner.rotation.x = r.down && !r.car ? -Math.PI / 2 : 0; r.person.inner.position.y = r.down && !r.car ? 0.35 : 0;
     }
-    if (r.label) { r.label.position.set(r.x, gy + (r.car ? (SPEC[r.car].big ? 5.4 : 3.8) : 3.1), r.z); r.label.visible = !(camMode === 2 && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 2); }
+    if (r.label) { r.label.position.set(r.x, gy + (r.ride ? 4.8 : r.car ? (SPEC[r.car].big ? 5.4 : 3.8) : 3.1), r.z); r.label.visible = !(camMode === 2 && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) < 2); }
     // 몸이 겹치면 밀어낸다
     const me = player.inCar, mx = me ? me.pos.x : player.pos.x, mz = me ? me.pos.y : player.pos.y;
     const rad = (me ? 2.1 : 0.55) + (r.car ? 2.1 : 0.55), dx = mx - r.x, dz = mz - r.z, d = Math.hypot(dx, dz);
-    if (d < rad && d > 1e-3 && !r.down) {
+    if (d < rad && d > 1e-3 && !r.down && !r.ride && !(r.hideCarT > gtime) && !player.seat) {
       const push = (rad - d);
       if (me) { me.pos.x += dx / d * push; me.pos.y += dz / d * push; if (me.fs > 4) { sfx('crash'); shake = Math.min(1, shake + 0.3); } me.vel.multiplyScalar(0.5); me.fs *= 0.5; }
       else { player.pos.x += dx / d * push; player.pos.y += dz / d * push; }
@@ -4426,10 +4613,10 @@ function camBlocked(x0, z0, dx, dz, dist) {   // 건물에 가리지 않게 카�
 }
 function updateCamera(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) { const t = $('toast'); if (t) t.classList.remove('on'); } }
-  if (!player.inCar) player.mesh.g.visible = camMode !== 2;
+  if (onFoot() && !player.act) player.mesh.g.visible = camMode !== 2;
   if (camMode > 0) return updateCameraNear(dt);
   if (camera.fov !== 38) { camera.fov = 38; camera.near = 1; camera.updateProjectionMatrix(); }
-  const pc = player.inCar;
+  const pc = player.inCar || seatView();
   const px = pc ? pc.pos.x + pc.vel.x * 0.38 : player.pos.x;
   const pz = pc ? pc.pos.y + pc.vel.y * 0.38 : player.pos.y;
   const k = 1 - Math.exp(-dt * 5);
@@ -4444,7 +4631,7 @@ function updateCamera(dt) {
   sun.position.set(camT.x + sunDir.x, sunDir.y, camT.z + sunDir.z); sun.target.position.set(camT.x, 0, camT.z);
 }
 function updateCameraNear(dt) {
-  const pc = player.inCar;
+  const pc = player.inCar || seatView();
   const fov = camMode === 2 ? 66 : 58;
   if (camera.fov !== fov) { camera.fov = fov; camera.near = 0.2; camera.updateProjectionMatrix(); }
   const tx = pc ? pc.pos.x : player.pos.x, tz = pc ? pc.pos.y : player.pos.y;
@@ -4468,7 +4655,7 @@ function updateCameraNear(dt) {
     camLook.set(tx + fx * 6, gy + (pc ? 1.3 : 1.7), tz + fz * 6);
   } else {
     const seat = pc ? (pc.big ? 2.6 : 0.35) : 0.25;
-    const side = pc ? (pc.small ? 0 : 0.42) : 0;
+    const side = pc ? (pc.small ? 0 : player.seat ? -0.42 : 0.42) : 0;
     const eye = pc ? (pc.big ? 2.9 : pc.small ? 2.0 : 1.55) : 2.05;
     const lx = fz, lz = -fx;   // 운전석은 왼쪽
     const ex = tx + fx * seat - lx * side, ez = tz + fz * seat - lz * side;
@@ -4484,6 +4671,26 @@ function updateCameraNear(dt) {
   sun.position.set(ax + sunDir.x, sunDir.y, az + sunDir.z); sun.target.position.set(ax, 0, az);
 }
 
+// ============ 맞을 때 화면 표시 ============
+let hurtK = 0, lastHp = 100, heartT = 0, critOn = null;
+function updateHurtFx(dt) {
+  const hp = player.health, max = player.maxHealth;
+  if (hp < lastHp - 0.01 && state === 'play') hurtK = Math.min(1, hurtK + (lastHp - hp) / 18 + 0.18);
+  lastHp = hp; hurtK = Math.max(0, hurtK - dt * 1.3);
+  const crit = state === 'play' && hp > 0 && hp / max < 0.25;
+  let op = hurtK * 0.85;
+  if (crit) {
+    const beat = 0.5 + 0.5 * Math.sin(gtime * 7.5);
+    op = Math.max(op, 0.6 + 0.35 * beat);
+    heartT -= dt; if (heartT <= 0) { heartT = hp / max < 0.12 ? 0.6 : 0.85; sfx('heart'); }
+  }
+  const fx = $('hurtFx'); fx.style.opacity = op.toFixed(3);
+  if (critOn !== crit) {
+    critOn = crit; fx.classList.toggle('crit', crit); $('lowHp').hidden = !crit;
+    canvas.style.filter = crit ? 'saturate(0.35) contrast(1.08)' : '';
+  }
+  if (crit) $('lowHp').style.opacity = (0.55 + 0.45 * Math.abs(Math.sin(gtime * 3.7))).toFixed(2);
+}
 // ============ HUD update ============
 const _v3 = new THREE.Vector3();
 function updateHud(dt) {
@@ -4493,6 +4700,9 @@ function updateHud(dt) {
   starEls.forEach((s, n) => { const on = n < wanted; if (s.classList.contains('on') !== on) s.classList.toggle('on', on); });
   const blink = wanted > 0 && evadeT > 0.4; if (hud.stars.classList.contains('blink') !== blink) hud.stars.classList.toggle('blink', blink);
   hud.hp.style.width = clamp(player.health / player.maxHealth * 100, 0, 100) + '%';
+  $('stam').style.width = clamp(player.stam, 0, 100) + '%';
+  const tc = player.tired; if ($('stambar').classList.contains('tired') !== tc) $('stambar').classList.toggle('tired', tc);
+  updateHurtFx(dt);
   $('armorbar').hidden = !(player.armor > 0); $('armor').style.width = clamp(player.armor, 0, 100) + '%';
   const bl = Object.entries(player.buffs).map(([k, v]) => `${k === 'speed' ? '질주' : '맷집'} ${Math.ceil(v)}s`).join('|');
   if (lastHud.buffs !== bl) { lastHud.buffs = bl; $('buffs').innerHTML = ''; for (const t of bl ? bl.split('|') : []) { const sEl = document.createElement('span'); sEl.textContent = t; $('buffs').appendChild(sEl); } }
@@ -4585,12 +4795,16 @@ function update(dt) {
   const playing = state === 'play';
   const up = kd('KeyW', 'ArrowUp'), down = kd('KeyS', 'ArrowDown'), left = kd('KeyA', 'ArrowLeft'), right = kd('KeyD', 'ArrowRight');
   if (wheelOpen) { for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyK', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) keys[k] = false; mouseDown = false; pressed.clear(); }
-  if (playing && !player.act && took('KeyE')) { const sh = nearShop(); if (sh) openShop(sh); else if (player.inCar) startExit(); else enterCar(); }
-  if (player.act) updateCarAction(dt);
+  if (playing && eHold && !eUsed && gtime - eT0 > 0.4) { eUsed = true; longE(); }
+  if (playing && !player.act && took('KeyE')) { const sh = nearShop(); if (player.seat) leaveSeat(); else if (sh) openShop(sh); else if (player.inCar) startExit(); else enterCar(); }
+  const shiftK = kd('ShiftLeft', 'ShiftRight');
+  if (player.act) { updateCarAction(dt); staminaUse(dt, false); }
+  else if (player.seat) { updateSeat(dt); staminaUse(dt, false); }
   else if (playing && !player.inCar) {
     const ix = clamp((right ? 1 : 0) - (left ? 1 : 0) + joy.x, -1, 1), iz = clamp((down ? 1 : 0) - (up ? 1 : 0) + joy.y, -1, 1);
-    updatePlayerFoot(dt, ix, iz, kd('ShiftLeft', 'ShiftRight'));
+    updatePlayerFoot(dt, ix, iz, staminaUse(dt, shiftK && (Math.abs(ix) + Math.abs(iz) > 0.1)));
   } else if (!player.inCar) {
+    staminaUse(dt, false);
     const pm = player.mesh; pm.g.position.set(player.pos.x, groundY(player.pos.x, player.pos.y), player.pos.y);
   }
   const pc = player.inCar;
@@ -4599,8 +4813,11 @@ function update(dt) {
       pc.throttle = clamp((up ? 1 : 0) - (down ? 1 : 0) - joy.y * 1.2, -1, 1);
       pc.steer = clamp((left ? 1 : 0) - (right ? 1 : 0) - joy.x * 1.2, -1, 1);
       pc.ebrake = kd('Space');                       // 급브레이크
-      pc.handbrake = kd('ShiftLeft', 'ShiftRight');  // 핸드브레이크 (드리프트)
-    } else { pc.throttle = 0; pc.steer *= 0.9; }
+      if (pc.type === 'bike') {   // 자전거: SHIFT는 힘껏 밟기 (기력 소모)
+        const spr = staminaUse(dt, shiftK && pc.throttle > 0);
+        pc.max = spr ? 8.5 : 6; pc.acc = spr ? 3.4 : 2.2; pc.handbrake = false;
+      } else { pc.handbrake = shiftK; staminaUse(dt, false); }  // 핸드브레이크 (드리프트)
+    } else { pc.throttle = 0; pc.steer *= 0.9; staminaUse(dt, false); }
     player.pos.copy(pc.pos); player.h = pc.h;
     const gsh = nearShop();
     setText(hud.hint, 'hint', gsh ? `E: ${gsh.title}` : pc.type === 'taxi' && !job && mission.idx >= 2 && !mission.active ? 'T: 택시 영업 시작' : '');
@@ -4744,6 +4961,16 @@ for (const p of LAYOUT.parked) {
   const pr = Math.random(), pt = p.type === 'taxi' ? 'taxi' : pr < 0.25 ? 'suv' : pr < 0.42 ? 'hatch' : pr < 0.52 ? 'van' : 'sedan';
   const c = createCar(pt, pt === 'taxi' ? '#ff8a1e' : p.color, p.x, p.z, p.h); c.parked = true;
 }
+// 따릉이 대여소: 공원 블록 모서리 보도에 2대씩
+{
+  const parks = LAYOUT.blocks.filter(b => b.type === 'park');
+  for (const b of parks) {
+    const x = b.x0 + 3.2, z0 = b.z1 - 3.2;
+    for (let k = 0; k < 2; k++) { const c = createCar('bike', '#3fae49', x, z0 - k * 1.3, Math.PI / 2); c.parked = true; c.health = 40; }
+  }
+  // 집 앞에도 한 대
+  const hb = createCar('bike', '#3fae49', S.safehouse.x + 3, S.safehouse.z - 2, Math.PI / 2); hb.parked = true; hb.health = 40;
+}
 player.pos.set(S.safehouse.x, S.safehouse.z - 1);
 for (let k = 0; k < 26; k++) spawnTraffic(null);
 for (let k = 0; k < 55; k++) spawnPed(null);
@@ -4772,7 +4999,23 @@ function startGame(cont) {
   saveGame();
 }
 if (loadSave()) $('btnCont').hidden = false;
-$('btnNew').addEventListener('click', () => startGame(false));
+const NICK_IDEAS = ['한강질주', '남산불주먹', '야간택시', '종로토끼', '강남고양이', '을지로라이더', '따릉이장인', '홍대네온', '광화문별', '반포다리'];
+let nickThen = null;
+function askNick(then) {
+  nickThen = then; const m = $('nickModal'); m.hidden = false;
+  const inp = $('nickIn'); inp.value = net.nick || ''; $('nickErr').textContent = ''; setTimeout(() => inp.focus(), 30);
+}
+function nickOk() {
+  const v = cleanText($('nickIn').value, 12);
+  if (!v) { $('nickErr').textContent = '닉네임을 한 글자 이상 적어 줘.'; return; }
+  net.nick = v; try { localStorage.setItem('neonseoul-nick', v); } catch (e) {}
+  $('netNick').value = v; net.last = '';
+  $('nickModal').hidden = true; const f = nickThen; nickThen = null; if (f) f();
+}
+$('nickOk').addEventListener('click', nickOk);
+$('nickRand').addEventListener('click', () => { $('nickIn').value = choice(NICK_IDEAS) + Math.floor(rnd(10, 99)); $('nickErr').textContent = ''; $('nickIn').focus(); });
+$('nickIn').addEventListener('keydown', (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); nickOk(); } });
+$('btnNew').addEventListener('click', () => askNick(() => startGame(false)));
 $('btnNet').addEventListener('click', () => toggleNetPanel());
 $('netTag').addEventListener('click', () => toggleNetPanel());
 $('netClose').addEventListener('click', () => toggleNetPanel(false));
@@ -4791,7 +5034,7 @@ $('chatIn').addEventListener('keydown', (e) => {
   }
 });
 $('chatIn').addEventListener('blur', () => { if (net.chatOpen) closeChat(); });
-$('btnCont').addEventListener('click', () => startGame(true));
+$('btnCont').addEventListener('click', () => askNick(() => startGame(true)));
 $('btnNew').focus();
 
 let last = performance.now();
