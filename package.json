@@ -1,0 +1,10 @@
+{
+  "name": "neon-seoul-server",
+  "version": "1.0.0",
+  "description": "네온 서울 공용 멀티플레이 서버 (설치할 패키지 없음)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}
