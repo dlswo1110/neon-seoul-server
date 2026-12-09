@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>네온 서울 — 레트로 탑다운 오픈월드</title>
 <meta name="claude:search" content="네온 서울은 브라우저에서 바로 하는 레트로 탑다운 오픈월드 액션 게임이다. 노을 지는 서울에서 광화문, 숭례문, N서울타워, DDP, 롯데월드타워, 63빌딩 사이를 걷거나 차를 몰고, 한강공원과 잠수교를 지나 반포대교 무지개분수를 본다. 한글 네온 간판, 주황 택시와 시내버스, 경찰 추격, 국밥집 사장이 맡기는 임무가 있다. 블렌더로 만든 도시를 저해상도 픽셀로 렌더링한다.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -116,6 +117,7 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 #title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:20px;
   background:linear-gradient(180deg,rgba(23,11,46,.55) 0%,rgba(23,11,46,.05) 40%,rgba(23,11,46,.05) 60%,rgba(23,11,46,.85) 100%)}
 #title[hidden]{display:none}
+.tpick{background:none;border:2px solid rgba(255,255,255,.3);padding:5px 12px;font-size:15px;color:#c9c2d6}
 .sun{width:min(300px,62vw);aspect-ratio:2/1;border-radius:999px 999px 0 0;
   background:linear-gradient(180deg,transparent 0 58%,var(--deep) 58% 62%,transparent 62% 70%,var(--deep) 70% 75%,transparent 75% 82%,var(--deep) 82% 88%,transparent 88%),linear-gradient(180deg,var(--dusk-3),var(--dusk-2) 50%,var(--dusk-1));
   margin-bottom:-46px;opacity:.95;position:relative;z-index:0}
@@ -136,18 +138,52 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 #help h2{font-family:var(--pixel);font-size:16px;margin:0 0 16px;color:var(--dusk-3);font-weight:400}
 
 /* ---------- Touch ---------- */
-#touch{position:fixed;inset:0;pointer-events:none}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:3;-webkit-touch-callout:none}
 #touch[hidden]{display:none}
-#joy{position:absolute;left:calc(196px + env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.3);pointer-events:auto}
-#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:rgba(255,79,163,.75);border:3px solid #000}
-#tbtns{position:absolute;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,74px);gap:12px;pointer-events:auto}
-#tbtns button{height:74px;border-radius:50%;border:3px solid #000;font-size:18px;background:rgba(45,226,230,.8);color:#10051d}
-#tbtns button[data-k="Space"]{background:rgba(255,210,63,.85);font-size:13px;line-height:1.1}
-#tbtns button[data-k="KeyK"]{background:rgba(255,79,163,.85)}
+#touch.off #tpad,#touch.off #look,#touch.off #joyZone,#touch.off #tbar{display:none}
+#joyZone{position:absolute;left:0;bottom:0;width:42%;height:62%;pointer-events:auto}
+#look{position:absolute;right:0;top:0;width:58%;height:100%;pointer-events:auto}
+#joy{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:rgba(255,255,255,.07);border:3px solid rgba(255,255,255,.28);pointer-events:none;transition:opacity .2s;opacity:.55}
+#joy.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,79,163,.8);border:3px solid #000;box-shadow:0 0 14px rgba(255,79,163,.5)}
+#tpad{position:absolute;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));width:250px;height:250px;pointer-events:none}
+.tb{position:absolute;border-radius:50%;border:3px solid #000;color:#10051d;font:inherit;font-size:16px;line-height:1.05;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;pointer-events:auto;box-shadow:0 4px 0 rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;word-break:keep-all}
+.tb[hidden]{display:none}
+.tb{white-space:pre-line}
+.tb.down{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.45);filter:brightness(1.25)}
+#tbAtk{right:0;bottom:34px;width:88px;height:88px;background:rgba(255,79,163,.9);font-size:18px}
+#tbAct{right:100px;bottom:0;width:80px;height:80px;background:rgba(45,226,230,.9);font-size:14px}
+#tbAct.hot{animation:tbPulse 1s ease-in-out infinite}
+@keyframes tbPulse{50%{box-shadow:0 0 0 7px rgba(45,226,230,.35),0 4px 0 rgba(0,0,0,.45)}}
+#tbAlt{right:12px;bottom:134px;width:64px;height:64px;background:rgba(255,210,63,.9);font-size:14px}
+#tbRun{right:98px;bottom:96px;width:64px;height:64px;background:rgba(255,255,255,.75);font-size:14px}
+#tbRun.on{background:rgba(125,255,155,.95)}
+#tbWpn{right:186px;bottom:96px;width:52px;height:52px;background:rgba(199,125,255,.9);font-size:13px}
+#tbCam{right:84px;bottom:176px;width:48px;height:48px;background:rgba(255,255,255,.6);font-size:12px}
+#tbIgn{right:150px;bottom:166px;width:58px;height:58px;background:rgba(255,138,30,.95);font-size:13px;animation:tbPulse 1s ease-in-out infinite}
+#tbar{position:absolute;left:50%;top:calc(6px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+#tbar button{background:var(--panel);border:2px solid rgba(255,255,255,.35);padding:5px 10px;font-size:14px;border-radius:6px;touch-action:manipulation}
+#rotHint{display:none;position:fixed;left:50%;top:40%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--sea);padding:8px 14px;font-size:16px;z-index:4;pointer-events:none;text-align:center}
+@media (orientation:portrait){ body.touch.playing #rotHint{display:block;animation:rotFade 5s forwards} }
+@keyframes rotFade{0%,80%{opacity:1}100%{opacity:0}}
+/* 터치 화면 배치 */
+body.touch #topbtns,body.touch .keys:not(.ctl){display:none}
+body.touch #minimap{left:calc(10px + env(safe-area-inset-left,0px));bottom:auto;top:calc(104px + env(safe-area-inset-top,0px));width:92px;height:92px;border-width:3px;box-shadow:0 0 0 2px var(--dusk-1)}
+body.touch #mission{max-width:min(34vw,280px);max-height:86px;overflow:hidden} body.touch #mText{font-size:15px} body.touch #mTitle{font-size:8px}
+body.touch #stats{gap:4px} body.touch #money{font-size:14px} body.touch #stars{font-size:16px} body.touch .bar{width:96px;height:9px}
+body.touch #hint{bottom:auto;top:calc(50px + env(safe-area-inset-top,0px));font-size:14px;padding:4px 10px}
+body.touch #dialog{left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 330px));min-width:200px;font-size:15px;padding:7px 10px}
+body.touch #netTag{display:none}
+body.touch #chatLog{left:50%;transform:translateX(-50%);bottom:auto;top:calc(92px + env(safe-area-inset-top,0px));font-size:13px;width:min(320px,42vw)}
+body.touch #chatBox{left:50%;transform:translateX(-50%);bottom:auto;top:calc(48px + env(safe-area-inset-top,0px));z-index:6}
+body.touch #banner .big{font-size:clamp(18px,5vw,34px)} body.touch #banner .small{font-size:17px}
+body.touch #help .card{max-height:88vh;overflow:auto;padding:14px 16px}
+body.touch #help .ctl{font-size:14px}
+body.touch #lockHint{display:none}
+.tctl{display:none} body.touch .tctl{display:grid}
 @media (max-width:700px){
   #mText{font-size:18px} #money{font-size:14px} #stars{font-size:18px} .bar{width:110px}
   #minimap{width:120px;height:120px}
-  #joy{left:calc(144px + env(safe-area-inset-left,0px))}
   #dialog{width:calc(100vw - 28px);bottom:calc(190px + env(safe-area-inset-bottom,0px));font-size:18px}
   #hint{bottom:calc(250px + env(safe-area-inset-bottom,0px))}
   #topbtns{top:calc(118px + env(safe-area-inset-top,0px));bottom:auto}
@@ -314,6 +350,7 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
     <button id="btnNew" type="button">새로 시작</button>
     <button id="btnCont" type="button" class="alt" hidden>이어하기</button>
   </div>
+  <button id="btnTouch" type="button" class="tpick">터치 조작: 자동</button>
   <div id="titleCh" hidden><span>접속할 채널</span><div class="chbtns" id="titleChBtns"></div></div>
   <div class="keys">
     <b>WASD</b> 이동 · <b>E</b> 타기·들어가기 · <b>클릭</b> 공격 · <b>V</b> 시점<br>
@@ -333,6 +370,13 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
       <div><b>M</b> 지도</div><div><b>O</b> 온라인 채널</div>
       <div><b>ENTER</b> 채팅·치트</div><div><b>N</b> 소리</div>
     </div>
+    <div class="keys ctl tctl" style="margin-top:10px">
+      <div><b>왼쪽 아무 데나</b> 끌어서 이동·운전</div><div><b>오른쪽 화면</b> 끌어서 둘러보기</div>
+      <div><b>파란 버튼</b> 타기·들어가기 (길게: 조수석)</div><div><b>분홍 버튼</b> 공격 (누르고 있으면 연사)</div>
+      <div><b>노란 버튼</b> 주먹 / 차에선 브레이크</div><div><b>흰 버튼</b> 달리기 켜기 / 차에선 경적</div>
+      <div><b>위에서 보기</b> 화면을 누른 곳으로 조준</div><div><b>채팅</b> 치트도 여기서</div>
+    </div>
+    <div class="gfx">터치 조작 <button type="button" data-touch="auto">자동</button><button type="button" data-touch="on">켜기</button><button type="button" data-touch="off">끄기</button></div>
     <p class="tip">E 하나로 차·가게·건물·랜드마크·고양이까지. 채팅창에 <b>치트</b>를 치면 치트 목록이 나온다.</p>
     <div class="gfx">화질 <button type="button" data-pix="1">사실적</button><button type="button" data-pix="2">보통</button><button type="button" data-pix="3">레트로</button></div>
     <div class="menu" style="margin-top:18px"><button id="btnResume" type="button">계속하기</button></div>
@@ -340,18 +384,21 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 </div>
 
 <div id="touch" hidden>
+  <div id="look"></div>
+  <div id="joyZone"></div>
   <div id="joy"><div id="knob"></div></div>
-  <div id="tbtns">
-    <button type="button" data-k="KeyE">탑승</button>
-    <button type="button" data-k="KeyF">경적</button>
-    <button type="button" data-k="KeyK">공격</button>
-    <button type="button" data-k="Tab">무기</button>
-    <button type="button" data-k="Space">주먹·브레이크</button>
-    <button type="button" data-k="ShiftLeft">달리기</button>
-    <button type="button" data-k="KeyV">시점</button>
-    <button type="button" data-k="KeyR">시동</button>
+  <div id="tbar"><button type="button" id="tbChat">채팅</button><button type="button" id="tbMap">지도</button><button type="button" id="tbNet">채널</button><button type="button" id="tbMenu">메뉴</button></div>
+  <div id="tpad">
+    <button type="button" class="tb" id="tbAtk">공격</button>
+    <button type="button" class="tb" id="tbAct">행동</button>
+    <button type="button" class="tb" id="tbAlt">주먹</button>
+    <button type="button" class="tb" id="tbRun">달리기</button>
+    <button type="button" class="tb" id="tbWpn">무기</button>
+    <button type="button" class="tb" id="tbCam">시점</button>
+    <button type="button" class="tb" id="tbIgn" hidden>시동</button>
   </div>
 </div>
+<div id="rotHint">📱 가로로 돌리면 더 넓게 보여요</div>
 
 <script>
 // 공용 서버 연결: claude 채널 대신 같은 서버의 /ws 웹소켓을 쓴다. (게임 코드가 쓰는 room 모양 그대로)
@@ -2700,28 +2747,108 @@ canvas.addEventListener('pointerdown', (e) => {
 addEventListener('pointerup', () => { mouseDown = false; });
 const raycaster = new THREE.Raycaster(), aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.4), aimHit = new THREE.Vector3();
 
-// touch
-const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-const joy = { x: 0, y: 0, id: null };
-if (isTouch) {
-  const jEl = $('joy'), knob = $('knob');
+// ============ 터치 (모바일) 조작 ============
+const touchAuto = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+let touchPref = 'auto'; try { touchPref = localStorage.getItem('neonseoul-touch') || 'auto'; } catch (e) {}
+let isTouch = touchPref === 'on' || (touchPref === 'auto' && touchAuto);
+const joy = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
+const touchUI = { runOn: false, look: null, lastAct: '', lastAtk: '' };
+function setTouchMode(pref) {
+  touchPref = pref; try { localStorage.setItem('neonseoul-touch', pref); } catch (e) {}
+  isTouch = pref === 'on' || (pref === 'auto' && touchAuto);
+  document.body.classList.toggle('touch', isTouch);
+  $('touch').hidden = !isTouch || state === 'title';
+  $('btnTouch').textContent = '터치 조작: ' + ({ auto: '자동', on: '켜기', off: '끄기' })[pref];
+  document.querySelectorAll('[data-touch]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.touch === pref)));
+  if (!isTouch) { touchUI.runOn = false; keys.ShiftLeft = false; }
+  placeJoyHome();
+}
+function placeJoyHome() { const j = $('joy'); j.style.left = Math.max(110, innerWidth * 0.13) + 'px'; j.style.top = (innerHeight - 100) + 'px'; }
+{
+  const jEl = $('joy'), knob = $('knob'), zone = $('joyZone');
   const setJ = (e) => {
-    const r = jEl.getBoundingClientRect(); let dx = (e.clientX - r.left - r.width / 2) / (r.width / 2), dy = (e.clientY - r.top - r.height / 2) / (r.height / 2);
+    let dx = (e.clientX - joy.cx) / 58, dy = (e.clientY - joy.cy) / 58;
     const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    if (Math.hypot(dx, dy) < 0.12) dx = dy = 0;   // 데드존
     joy.x = dx; joy.y = dy; knob.style.transform = `translate(${dx * 40}px,${dy * 40}px)`;
   };
-  jEl.addEventListener('pointerdown', (e) => { joy.id = e.pointerId; jEl.setPointerCapture(e.pointerId); setJ(e); initAudio(); });
-  jEl.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) setJ(e); });
-  const end = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; } };
-  jEl.addEventListener('pointerup', end); jEl.addEventListener('pointercancel', end);
-  document.querySelectorAll('#tbtns button').forEach((b) => {
-    const k = b.dataset.k;
-    if (k === 'Tab') { b.addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); openWheel(false); }); return; }
-    if (k === 'KeyF') { b.addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); hornOn(); }); b.addEventListener('pointerup', hornOff); b.addEventListener('pointercancel', hornOff); return; }
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[k] = true; if (k === 'KeyE') eDown(); else pressed.add(k); initAudio(); b.setPointerCapture(e.pointerId); });
-    const up = () => { keys[k] = false; if (k === 'KeyE') eUp(); };
-    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+  zone.addEventListener('pointerdown', (e) => {   // 왼쪽 아무 데나 누르면 그 자리에 조이스틱이 생긴다
+    e.preventDefault(); if (joy.id !== null) return;
+    joy.id = e.pointerId; zone.setPointerCapture(e.pointerId); initAudio();
+    joy.cx = e.clientX; joy.cy = e.clientY; jEl.style.left = joy.cx + 'px'; jEl.style.top = joy.cy + 'px'; jEl.classList.add('on'); setJ(e);
   });
+  zone.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) setJ(e); });
+  const end = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; jEl.classList.remove('on'); placeJoyHome(); } };
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+  // 오른쪽 화면: 끌면 둘러보기, 위에서 보기일 땐 누른 곳으로 조준·공격
+  const look = $('look');
+  look.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); if (touchUI.look) return; initAudio();
+    touchUI.look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: gtime }; look.setPointerCapture(e.pointerId);
+    if (camMode === 0 && state === 'play' && !inside.on) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mouseT = gtime; mouseDown = true; }
+  });
+  look.addEventListener('pointermove', (e) => {
+    const L = touchUI.look; if (!L || e.pointerId !== L.id) return;
+    const dx = e.clientX - L.x, dy = e.clientY - L.y; L.x = e.clientX; L.y = e.clientY;
+    if (camMode === 0) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mouseT = gtime; return; }
+    if (state !== 'play' || inside.on) return;
+    const k = 0.0065;
+    if (camMode === 2) {
+      if (player.inCar || player.seat) { carLook = clamp(carLook - dx * k, -2.1, 2.1); carLookT = 1.6; } else fpsYaw = wrapA(fpsYaw - dx * k);
+      fpsPitch = clamp(fpsPitch - dy * k * 0.8, -1.2, 1.05);
+    } else if (!player.inCar && !player.seat) player.h = wrapA(player.h - dx * k);
+  });
+  const lend = (e) => { const L = touchUI.look; if (!L || e.pointerId !== L.id) return; touchUI.look = null; if (camMode === 0) { mouseDown = false; mouseT = gtime - 2.2; } };
+  look.addEventListener('pointerup', lend); look.addEventListener('pointercancel', lend);
+  // 버튼
+  const hold = (id, down, up) => {
+    const b = $(id);
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); initAudio(); b.classList.add('down'); try { b.setPointerCapture(e.pointerId); } catch (er) {} if (navigator.vibrate) try { navigator.vibrate(8); } catch (er) {} down(); });
+    const u = () => { b.classList.remove('down'); up && up(); };
+    b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  };
+  const key = (k) => [() => { keys[k] = true; pressed.add(k); }, () => { keys[k] = false; }];
+  hold('tbAtk', ...key('KeyK'));
+  hold('tbAct', () => { keys.KeyE = true; eDown(); }, () => { keys.KeyE = false; eUp(); });
+  hold('tbAlt', () => { if (player.inCar) { keys.Space = true; pressed.add('Space'); } else { keys.Space = true; pressed.add('Space'); } }, () => { keys.Space = false; });
+  hold('tbRun', () => { if (player.inCar || player.seat) hornOn(); else { touchUI.runOn = !touchUI.runOn; keys.ShiftLeft = touchUI.runOn; } }, () => { hornOff(); });
+  hold('tbWpn', () => { if (state === 'play' && !player.inCar) openWheel(false); });
+  hold('tbCam', () => pressed.add('KeyV'));
+  hold('tbIgn', () => pressed.add('KeyR'));
+  $('tbChat').addEventListener('click', () => { if (state === 'play') openChat(); });
+  $('tbMap').addEventListener('click', () => { if (mapOpen) closeMap(); else if (state === 'play') openMap(); });
+  $('tbNet').addEventListener('click', () => toggleNetPanel());
+  $('tbMenu').addEventListener('click', () => togglePause());
+  $('btnTouch').addEventListener('click', () => setTouchMode(({ auto: 'on', on: 'off', off: 'auto' })[touchPref]));
+  document.querySelectorAll('[data-touch]').forEach(b => b.addEventListener('click', () => setTouchMode(b.dataset.touch)));
+  addEventListener('resize', () => { if (joy.id === null) placeJoyHome(); });
+}
+function touchUpdate() {
+  if (!isTouch) return;
+  const T = $('touch'), busy = state !== 'play' || mapOpen || shopOpen || wheelOpen || net.chatOpen || netPanelOpen || (inside.on && inside.phase !== 'walk' && inside.phase !== 'sit');
+  T.hidden = state === 'title'; T.classList.toggle('off', busy);
+  document.body.classList.toggle('playing', state === 'play');
+  if (busy) { if (joy.id !== null || joy.x || joy.y) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on'); } return; }
+  const pc = player.inCar, inRoom = inside.on;
+  // 상황에 맞는 행동 버튼 이름 (힌트에서 가져온다)
+  const h = lastHud.hint || '';
+  const m = h.match(/^(?:E|탑승 버튼)\s*:\s*(.+)$/);
+  let act = m ? m[1] : pc ? '내리기' : player.seat ? '내리기' : inRoom ? '행동' : '타기';
+  act = act.replace(/\s*\(.*\)\s*/g, '').replace(/ (들어가기|하기|타기)$/, (x) => x.length > 0 ? '\n' + x.trim() : x);
+  if (act.length > 12) act = act.slice(0, 11) + '…';
+  if (act !== touchUI.lastAct) { touchUI.lastAct = act; const b = $('tbAct'); b.textContent = act; b.style.fontSize = act.length > 7 ? '12px' : '14px'; }
+  $('tbAct').classList.toggle('hot', !!m);
+  const atk = pc ? (pc.type === 'tank' ? '포 발사' : '발사') : (weapon && weapon().melee ? '공격' : '사격');
+  if (atk !== touchUI.lastAtk) { touchUI.lastAtk = atk; $('tbAtk').textContent = atk; }
+  $('tbAtk').hidden = inRoom || !!player.seat;
+  $('tbAlt').hidden = inRoom || !!player.seat; $('tbAlt').textContent = pc ? '브레이크' : '주먹';
+  $('tbRun').hidden = inRoom && false; $('tbRun').textContent = pc || player.seat ? '경적' : '달리기'; $('tbRun').classList.toggle('on', !pc && touchUI.runOn);
+  if (pc || player.seat) keys.ShiftLeft = false; else keys.ShiftLeft = touchUI.runOn;
+  if (touchUI.runOn && !pc && player.tired) { touchUI.runOn = false; keys.ShiftLeft = false; }
+  $('tbWpn').hidden = !!pc || !!player.seat || inRoom;
+  $('tbCam').hidden = inRoom;
+  $('tbIgn').hidden = !(pc && !pc.engineOn && pc.type !== 'bike' && !(pc.crank > 0));
 }
 const kd = (...c) => c.some(k => keys[k]);
 const took = (...c) => { let r = false; for (const k of c) if (pressed.has(k)) r = true; return r; };
@@ -3814,12 +3941,13 @@ function selectWeapon(i) {
   if (i === weaponIdx || !WEAPONS[i].owned) return;
   weaponIdx = i; showWeaponMesh(); sfx('door'); weapFlashT = 0;
 }
-wheelEl.addEventListener('pointermove', (e) => {
+const wheelPick = (e) => {
   const r = ringEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
   if (Math.hypot(dx, dy) < r.width * 0.16) return;
   let a = Math.atan2(dy, dx) + Math.PI / 2; if (a < 0) a += TAU;
   setWheelHi(Math.round(a / (TAU / WEAPONS.length)) % WEAPONS.length);
-});
+};
+wheelEl.addEventListener('pointermove', wheelPick); wheelEl.addEventListener('pointerdown', wheelPick);
 wheelEl.addEventListener('click', () => closeWheel(true));
 wheelEl.addEventListener('wheel', (e) => { e.preventDefault(); setWheelHi(wheelHi + (e.deltaY > 0 ? 1 : -1)); }, { passive: false });
 function wheelKey(e) {   // 휠이 열려 있을 때의 키 처리. true면 게임 키로 넘기지 않음
@@ -6720,7 +6848,7 @@ function startGame(cont) {
   cancelAct();
   if (player.inCar) exitCar(true);
   camT.set(player.pos.x, 0, player.pos.y);
-  $('title').hidden = true; $('hud').hidden = false; if (isTouch) $('touch').hidden = false;
+  $('title').hidden = true; $('hud').hidden = false; if (isTouch) $('touch').hidden = false; touchUI.runOn = false;
   state = 'play';
   netStart();
   if (!cont) say(['준호: 3년 만에 서울로 돌아왔다.', '준호: 황 사장 국밥집에 들러 보자. 지도의 노란 점이다.']);
@@ -6776,8 +6904,10 @@ function frame(now) {
   if (inside.on) updateInside(dt);
   else if (state === 'title') titleUpdate(dt);
   else if ((state === 'play' || state === 'down') && !mapOpen && !shopOpen) update(dt);
+  touchUpdate();
   if (composer && PIX < 3) composer.render(); else renderer.render(scene, camera);
 }
+setTouchMode(touchPref);
 requestAnimationFrame(frame);
 })();
 </script>
