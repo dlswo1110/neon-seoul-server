@@ -353,13 +353,6 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 // 공용 서버 연결: claude 채널 대신 같은 서버의 /ws 웹소켓을 쓴다. (게임 코드가 쓰는 room 모양 그대로)
 window.__wsRoom = () => new Promise((resolve) => {
@@ -455,7 +448,15 @@ window.__wsRoom = () => new Promise((resolve) => {
   }
   connect();
 });
+
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 // ===== Neon Seoul city generator — Blender(neon_seoul.blend)의 gen_city 와 같은 결과 =====
 const CITY = { N: 9, B: 48, R: 14, SEED: 1988 };
@@ -1966,7 +1967,7 @@ const beamGeoN = new THREE.PlaneGeometry(7, 16).rotateX(-Math.PI / 2).translate(
 {   // 두 개의 전조등이 만드는 빛 웅덩이: 가까울수록 밝고 멀수록 넓게 흐려진다
   const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
   g.globalCompositeOperation = 'lighter';
-  for (const cx of [44, 84]) for (const [cy, rx, ry, a] of [[30, 18, 40, 0.55], [80, 30, 90, 0.35], [140, 44, 130, 0.22]]) {
+  for (const cx of [46, 82]) for (const [cy, rx, ry, a] of [[26, 20, 46, 0.32], [78, 34, 96, 0.2], [138, 50, 130, 0.12]]) {
     g.save(); g.translate(cx, cy); g.scale(rx / ry, 1);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, ry); gr.addColorStop(0, `rgba(255,244,214,${a})`); gr.addColorStop(1, 'rgba(255,244,214,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, ry, 0, TAU); g.fill(); g.restore();
@@ -1974,17 +1975,17 @@ const beamGeoN = new THREE.PlaneGeometry(7, 16).rotateX(-Math.PI / 2).translate(
   beamMat.map = new THREE.CanvasTexture(c); beamMat.color.set(0xffffff); beamMat.needsUpdate = true;
 }
 // 내가 탄 차의 전조등은 실제로 주변을 비춘다
-const carSpot = new THREE.SpotLight(0xfff0d4, 0, 55, 0.52, 0.65, 1.3);
+const carSpot = new THREE.SpotLight(0xfff2dc, 0, 46, 0.62, 0.92, 2);
 carSpot.castShadow = true; carSpot.shadow.mapSize.set(512, 512); carSpot.shadow.camera.near = 0.5; carSpot.shadow.camera.far = 55;
 scene.add(carSpot, carSpot.target);
 function updateCarLights() {
   const c = player.inCar, k = clamp((nightK - 0.12) / 0.55, 0, 1);
   const on = c && c.alive && c.engineOn && !c.boat && k > 0.01;
-  carSpot.intensity = on ? 2.4 * k : 0;
+  carSpot.intensity = on ? 1.35 * k : 0;
   if (!on) return;
   const fx = Math.sin(c.h), fz = Math.cos(c.h), front = c.big ? 3.6 : c.small ? 0.9 : 2.3;
   carSpot.position.set(c.pos.x + fx * front, (c.big ? 1.4 : 1.0) + (c.parts.g.position.y || 0), c.pos.y + fz * front);
-  carSpot.target.position.set(c.pos.x + fx * 20, 0, c.pos.y + fz * 20);
+  carSpot.target.position.set(c.pos.x + fx * 16, 0.3, c.pos.y + fz * 16);
 }
 {
   const Lt = LAMPS, pool = new THREE.InstancedMesh(new THREE.CircleGeometry(5.5, 18).rotateX(-Math.PI / 2), glowMat, Lt.length);
@@ -2012,9 +2013,9 @@ function updateDayNight(dt) {
   for (const key in bMatCache) { const m = bMatCache[key]; m.emissiveIntensity = (m.userData.baseK || 0.9) * (0.18 + 0.95 * nightK); }
   lampMat.emissiveIntensity = 0.25 + 1.5 * nightK;
   window.__lampLens.emissiveIntensity = 0.12 + 1.7 * nightK;
-  HEAD.emissiveIntensity = 0.5 + 1.6 * nightK;
+  HEAD.emissiveIntensity = 0.45 + 0.95 * nightK;
   glowMat.opacity = 0.2 * Math.max(0, nightK - 0.2) / 0.8;
-  beamMat.opacity = 0.62 * Math.max(0, nightK - 0.2) / 0.8;
+  beamMat.opacity = 0.3 * Math.max(0, nightK - 0.2) / 0.8;
   riverMat.emissiveIntensity = 0.3 + 0.5 * nightK;
 }
 const sunDir = new THREE.Vector3(-60, 95, -25);
@@ -2592,6 +2593,7 @@ function sfx(k) {
   else if (k === 'door') { noise(0.09, 0.4, 450); tone('sine', 150, 60, 0.12, 0.3); }
   else if (k === 'shotgun') { noise(0.3, 0.8, 1400); tone('square', 140, 40, 0.14, 0.2); }
   else if (k === 'click') tone('square', 900, 700, 0.03, 0.06);
+  else if (k === 'ding') { tone('sine', 1319, 1310, 0.5, 0.08); setTimeout(() => AC && tone('sine', 1047, 1040, 0.7, 0.08), 260); }
   else if (k === 'taser') { tone('sawtooth', 1800, 900, 0.18, 0.08); noise(0.2, 0.25, 5000); }
   else if (k === 'rifle') { noise(0.1, 0.55, 2800); tone('square', 260, 70, 0.07, 0.15); }
   else if (k === 'sniper') { noise(0.4, 0.9, 1800); tone('square', 180, 40, 0.25, 0.3); }
@@ -2635,7 +2637,7 @@ function updateAmbience(dt) {
   const t = AC.currentTime, on = !muted && state !== 'title';
   // 빗소리
   const rain = loopNode('rain', 'bandpass', 2600, 0.6);
-  rain.g.gain.setTargetAtTime(on ? weather.rain * 0.09 : 0, t, 0.4);
+  rain.g.gain.setTargetAtTime(on ? weather.rain * 0.09 : 0, t, 0.4); rain.f.frequency.setTargetAtTime(2600, t, 0.3);
   // 한강 물소리
   const nearRiver = camT.x > WATER_X - 35 && camT.x < FAR_X + 35;
   const river = loopNode('river', 'lowpass', 520, 0, 0.6);
@@ -4364,12 +4366,19 @@ function hitFirefighter(x, z, vx, vz) {
 }
 
 // ============ Player ============
+function carCover() {   // 지붕 있는 차에 타 있으면 그 차 (오토바이·자전거는 몸이 드러난다)
+  const c = player.inCar || (player.seat && player.seat.car) || null;
+  if (c && !c.small) return c;
+  if (player.seat && player.seat.peer) return {};
+  return null;
+}
 function hurtPlayer(n, byPolice) {
   if (state !== 'play' || cheat.god) return;
   if (player.buffs.tough) n *= 0.6;
+  const cov = byPolice && carCover();
+  if (cov) { if (cov.health !== undefined) cov.health -= n * 1.4; shake = Math.min(0.6, shake + 0.08); if (Math.random() < 0.5) sfx('clang'); return; }   // 차 안이면 총알은 차체가 막는다
   if (player.armor > 0) { const a = Math.min(player.armor, n * 0.7); player.armor -= a; n -= a; }
   player.health -= n; player.hurtT = 0;
-  if (player.inCar && byPolice) player.inCar.health -= n * 1.4;
   if (player.health <= 0) goDown('wasted');
 }
 function carLocal(c, lx, lz) {   // 차 기준 좌표 → 월드 (x: 왼쪽, z: 앞)
@@ -4656,9 +4665,13 @@ function buildingAhead() {   // 바라보는 앞에 들어갈 수 있는 건물�
   for (const d of [0.9, 1.5]) {
     const b = pointInBox(player.pos.x + fx * d, player.pos.y + fz * d);
     if (b && b.tag === 'bld') {
-      const bl = LAYOUT.blocks.find(q => player.pos.x > q.x0 - 2 && player.pos.x < q.x1 + 2 && player.pos.y > q.z0 - 2 && player.pos.y < q.z1 + 2);
-      const apt = !!bl && bl.type === 'apt';
-      return { kind: apt ? 'apartment' : 'lobby', label: apt ? '아파트' : '건물', ret: { x: player.pos.x - fx * 0.6, z: player.pos.y - fz * 0.6, h: player.h + Math.PI } };
+      const px = player.pos.x + fx * d, pz = player.pos.y + fz * d;
+      const bb = LAYOUT.buildings.find(q => Math.abs(px - q.x) <= q.w / 2 + 0.6 && Math.abs(pz - q.z) <= q.d / 2 + 0.6);
+      let info;
+      if (bb) info = buildingInfo(bb);
+      else { const bl = LAYOUT.blocks.find(q => player.pos.x > q.x0 - 2 && player.pos.x < q.x1 + 2 && player.pos.y > q.z0 - 2 && player.pos.y < q.z1 + 2); const apt = !!bl && bl.type === 'apt';
+        info = { kind: apt ? 'apartment' : 'lobby', theme: apt ? 'apartment' : 'office', label: apt ? '아파트' : '건물', id: 'x' + Math.round(b.minx) + ',' + Math.round(b.minz), seed: Math.abs(Math.round(b.minx * 31 + b.minz * 17)) + 1 }; }
+      return Object.assign(info, { ret: { x: player.pos.x - fx * 0.6, z: player.pos.y - fz * 0.6, h: player.h + Math.PI } });
     }
   }
   return null;
@@ -5133,7 +5146,7 @@ function onHit(msg) {
   const r = remotes.get(msg.peer); if (!r || !r.pvp) return;
   if (Math.hypot(r.x - player.pos.x, r.z - player.pos.y) > 60) return;   // 멀리서 온 건 무시
   const dmg = num(d.d, 0, 60, 0) * 0.6; if (hitBudget > 90) return; hitBudget += dmg;
-  hurtPlayer(dmg); puff('pow', player.pos.x, 1.6, player.pos.y, 3, 2, 2, 0.25, 0.25);
+  hurtPlayer(dmg, true); puff('pow', player.pos.x, 1.6, player.pos.y, 3, 2, 2, 0.25, 0.25);
 }
 const emitSafe = (topic, data) => { if (net.r && net.r.connected()) net.r.emit(topic, data).catch(e => { if (e && e.code === 'not_permitted' && topic === 'chat') sysChat('보기 전용 권한이라 채팅을 보낼 수 없다.'); }); };
 function netShot(x, z, a, w, n) { if (net.r) emitSafe('shot', { x: +x.toFixed(2), z: +z.toFixed(2), a: +a.toFixed(3), w, n }); }
@@ -5650,94 +5663,261 @@ const inside = { on: false, kind: '', room: null, sh: null, phase: '', t: 0, ret
 const ROOMS = {};
 let roomSlot = 0;
 const roomMat = (c, k = 0.42) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: k * 0.38 });
-function buildRoom(kind) {
-  const ox = -560 - (roomSlot++) * 80, oz = -560, W = 14, D = 11;
+function buildRoom(kind, seed = 1, theme = '', sh = null) {
+  const rng = mulberry32(seed), rr = (a, b) => a + rng() * (b - a), pick = (a) => a[Math.floor(rng() * a.length)];
+  const flip = rng() < 0.5 ? -1 : 1;   // 좌우 뒤집기로 배치를 바꾼다
+  const W = pick([12, 14, 16]), D = pick([10, 11, 12]);
+  const ox = -560 - (roomSlot++) * 80, oz = -560;
   const g = new THREE.Group(); g.position.set(ox, 0, oz); g.visible = false; scene.add(g);
-  const room = { kind, g, ox, oz, W, D, spots: [], npcs: [], tv: null, spawn: { x: ox, z: oz + D / 2 - 1.6 } };
-  const add = (w, h, d, m, x, y, z, solid) => { const o = new THREE.Mesh(box(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = false; g.add(o); if (solid) addBox(ox + x - w / 2, oz + z - d / 2, ox + x + w / 2, oz + z + d / 2, 'furn'); return o; };
-  const pal = { restaurant: ['#8a6448', '#efe3cf', '#e8dcc6'], store: ['#cfd6dc', '#f4f6f8', '#e8eef2'], apartment: ['#a07850', '#f2ece2', '#e9e1d4'], lobby: ['#9aa0a8', '#e6e8ec', '#d9dce2'] }[kind];
-  add(80, 0.05, 80, new THREE.MeshBasicMaterial({ color: 0x07040e }), 0, -0.1, 0);
+  const room = { kind, theme, g, ox, oz, W, D, spots: [], npcs: [], acts: {}, tv: null, spawn: { x: ox, z: oz + D / 2 - 1.6 }, camX: W / 2 - 4, camZ: D / 2 - 3 };
+  const add = (w, h, d, m, x, y, z, solid) => { const o = new THREE.Mesh(box(w, h, d), typeof m === 'string' ? roomMat(m) : m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = false; g.add(o); if (solid) addBox(ox + x - w / 2, oz + z - d / 2, ox + x + w / 2, oz + z + d / 2, 'furn'); return o; };
+  const PAL = {
+    restaurant: [['#8a6448', '#efe3cf', '#e8dcc6'], ['#6b4a36', '#f2e6d0', '#c0392b'], ['#4a3a30', '#e8e1d4', '#2f7a5a'], ['#9a8a7a', '#fff6ea', '#ff8c42']],
+    store: [['#cfd6dc', '#f4f6f8', '#e8eef2'], ['#d9dde2', '#ffffff', '#2fa36b']],
+    apartment: [['#a07850', '#f2ece2', '#e9e1d4'], ['#c9b79a', '#f4f4f4', '#9fb3c8'], ['#6b4a36', '#efe3cf', '#c9a06a'], ['#b9b0a3', '#e8e4ee', '#a46bff']],
+    office: [['#9aa0a8', '#e6e8ec', '#d9dce2'], ['#5a6070', '#f4f4f4', '#3b7dd8']], bank: [['#c9c4b8', '#f2ece2', '#2d8cff']], hospital: [['#d9e6e2', '#f6fbfa', '#33d17a']],
+    police: [['#8a8f99', '#e8e4ee', '#1e3a8a']], karaoke: [['#2a1a40', '#3a2a5a', '#ff3ea5']], pcbang: [['#1b1d26', '#2a2d38', '#2de2e6']], billiards: [['#3a2f2a', '#5a4a3a', '#2f7a5a']],
+    salon: [['#f2ece2', '#ffffff', '#ff8ac0']], gym: [['#3a3a40', '#5a5a62', '#ffd23f']], clothing: [['#e8e1d4', '#f4f4f4', '#1b1b22']], bookstore: [['#8a6448', '#efe3cf', '#2f7a5a']], realestate: [['#c9c4b8', '#f2ece2', '#e8603a']], optician: [['#e6e8ec', '#ffffff', '#3b7dd8']],
+  };
+  const pal = pick(PAL[theme] || PAL[kind] || PAL.office);
+  add(90, 0.05, 90, new THREE.MeshBasicMaterial({ color: 0x07040e }), 0, -0.1, 0);
   add(W, 0.1, D, roomMat(pal[0], 0.32), 0, 0, 0);
-  for (let k = -W / 2 + 1; k < W / 2; k += 1.2) add(0.03, 0.02, D, roomMat(shade(pal[0], -0.15), 0.3), k, 0.06, 0);
-  const wall = roomMat(pal[1], 0.5), side = roomMat(pal[2], 0.45), trim = roomMat('#5a3a26', 0.3);
+  const tile = rng() < 0.5;
+  for (let k = -W / 2 + 1; k < W / 2; k += tile ? 1.0 : 1.2) add(0.03, 0.02, D, roomMat(shade(pal[0], -0.15), 0.3), k, 0.06, 0);
+  if (tile) for (let k = -D / 2 + 1; k < D / 2; k += 1.0) add(W, 0.02, 0.03, roomMat(shade(pal[0], -0.15), 0.3), 0, 0.06, k);
+  const wall = roomMat(pal[1], 0.5), side = roomMat(pal[1], 0.45), acc = pal[2], trim = roomMat('#5a3a26', 0.3);
   add(W, 3.4, 0.25, wall, 0, 1.7, -D / 2, true);
   add(0.25, 3.4, D, side, -W / 2, 1.7, 0, true); add(0.25, 3.4, D, side, W / 2, 1.7, 0, true);
+  add(W, 0.3, 0.05, roomMat(acc, 0.45), 0, 1.0, -D / 2 + 0.14);   // 벽 띠
   add(W / 2 - 1.1, 1.0, 0.25, wall, -(W / 4 + 0.55), 0.5, D / 2, true); add(W / 2 - 1.1, 1.0, 0.25, wall, W / 4 + 0.55, 0.5, D / 2, true);
   add(0.2, 2.4, 0.3, trim, -1.1, 1.2, D / 2); add(0.2, 2.4, 0.3, trim, 1.1, 1.2, D / 2); add(2.4, 0.2, 0.3, trim, 0, 2.4, D / 2);
   add(2.0, 0.04, 0.9, roomMat('#3a2a22', 0.3), 0, 0.06, D / 2 - 0.6);
   addBox(ox - 1.2, oz + D / 2 + 0.05, ox + 1.2, oz + D / 2 + 0.6, 'wall');
-  room.spots.push({ x: ox, z: oz + D / 2 - 0.7, r: 1.5, act: 'exit', label: '밖으로 나가기' });
-  const person = (coat, pants, x, z, ry, sit) => {
+  const spot = (x, z, act, label, r0 = 1.3, extra) => room.spots.push(Object.assign({ x: ox + x, z: oz + z, r: r0, act, label }, extra || {}));
+  spot(0, D / 2 - 0.7, 'exit', '밖으로 나가기', 1.5);
+  const person = (coat, pants, x, z, ry, sit, extra) => {
     const p = makePerson(coat, pants, choice(SKINS), choice(HAIRS)); scene.remove(p.g); g.add(p.g);
     p.g.position.set(x, sit ? -0.38 : 0, z); p.g.rotation.y = ry; if (sit) p.legL.rotation.x = p.legR.rotation.x = -1.45;
-    room.npcs.push({ p, sit, x, z, ph: rnd(0, 6) }); return p;
+    room.npcs.push(Object.assign({ p, sit, x, z, ph: rnd(0, 6) }, extra || {})); return p;
   };
   const lamp = (x, z, col = 0xd8c08a) => { add(0.04, 0.6, 0.04, roomMat('#1b1b22', 0.2), x, 3.1, z); add(0.6, 0.3, 0.6, new THREE.MeshBasicMaterial({ color: col }), x, 2.7, z); };
-  // 식탁 (seat: 1 이면 아래쪽(+z) 의자, 플레이어가 앉을 수 있다)
-  const table = (x, z, wood, free, guest) => {
-    add(1.6, 0.1, 1.0, wood, x, 0.86, z); for (const dx of [-0.7, 0.7]) for (const dz of [-0.4, 0.4]) add(0.07, 0.82, 0.07, wood, x + dx, 0.41, z + dz);
+  const plant = (x, z) => { add(0.5, 0.5, 0.5, roomMat('#8a6448', 0.35), x, 0.25, z, true); add(0.7, rr(0.8, 1.3), 0.7, roomMat('#3f8f5a', 0.4), x, 1.0, z); };
+  const chair = (x, z, c = '#3b4a6b') => { add(0.5, 0.08, 0.5, roomMat(c, 0.35), x, 0.5, z); add(0.5, 0.5, 0.06, roomMat(c, 0.35), x, 0.78, z - 0.25); };
+  const shirt = () => choice(SHIRTS), pant = () => choice(PANTS);
+  const X = (x) => x * flip;   // 좌우 뒤집기
+
+  const table = (x, z, wood, free, guest, round) => {
+    if (round) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.08, 16), wood); t.position.set(x, 0.86, z); g.add(t); add(0.1, 0.82, 0.1, wood, x, 0.41, z); }
+    else { add(1.6, 0.1, 1.0, wood, x, 0.86, z); for (const dx of [-0.7, 0.7]) for (const dz of [-0.4, 0.4]) add(0.07, 0.82, 0.07, wood, x + dx, 0.41, z + dz); }
     addBox(ox + x - 0.8, oz + z - 0.5, ox + x + 0.8, oz + z + 0.5, 'furn');
     for (const sg of [1, -1]) { add(0.55, 0.08, 0.5, wood, x, 0.5, z + sg * 0.95); add(0.55, 0.6, 0.06, wood, x, 0.82, z + sg * 1.2); }
     if (free) room.spots.push({ x: ox + x, z: oz + z + 1.65, r: 1.2, act: 'order', label: '앉아서 주문하기', seat: { x: ox + x, z: oz + z + 0.95, h: Math.PI, sit: true }, table: { x: ox + x, y: 0.92, z: oz + z + 0.3 } });
-    if (guest) { person(choice(SHIRTS), choice(PANTS), x, z - 0.95, 0, true); add(0.4, 0.08, 0.4, roomMat('#f4f4f4', 0.5), x, 0.94, z - 0.25); }
-  };
-  if (kind === 'restaurant') {
-    const wood = roomMat('#7a5236', 0.38);
-    add(5.2, 1.1, 1, roomMat('#6b4a36', 0.35), -3.4, 0.55, -3.9, true); add(5.4, 0.08, 1.15, roomMat('#c9b79a', 0.45), -3.4, 1.13, -3.9);
-    add(1.2, 0.5, 0.6, roomMat('#b9bcc6', 0.45), -4.6, 1.4, -4.7); add(0.9, 0.35, 0.5, roomMat('#33343c', 0.3), -2.4, 1.32, -4.7);
-    const ow = person('#f4f4f4', '#2a2a33', -3.4, -4.7, 0, false); mk(box(0.66, 0.28, 0.66), roomMat('#f4f4f4', 0.6), 0, 2.35, 0, ow.inner, false); room.owner = ow;
-    const mc = document.createElement('canvas'); mc.width = 512; mc.height = 288; room.mctx = mc.getContext('2d'); room.mtex = new THREE.CanvasTexture(mc);
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.5), new THREE.MeshBasicMaterial({ map: room.mtex })); board.position.set(3.0, 2.2, -5.36); g.add(board);
-    add(4.6, 2.7, 0.06, roomMat('#5a3a26', 0.3), 3.0, 2.2, -5.4);
-    table(-3.6, -0.6, wood, true, false); table(3.4, -0.6, wood, true, true); table(-3.6, 2.6, wood, false, true); table(3.6, 2.6, wood, true, false);
-    for (const [x, z] of [[-3.6, -0.6], [3.4, -0.6], [-3.6, 2.6], [3.6, 2.6]]) lamp(x, z);
-    add(1.0, 2.2, 0.8, roomMat('#dfe6ec', 0.45), 5.9, 1.1, -4.7, true); add(0.9, 1.6, 0.05, new THREE.MeshBasicMaterial({ color: 0x9fd8ff }), 5.9, 1.3, -4.28);
-    add(0.5, 0.5, 0.5, roomMat('#8a6448', 0.35), -6.3, 0.25, 4.9, true); add(0.7, 0.9, 0.7, roomMat('#3f8f5a', 0.4), -6.3, 0.95, 4.9);
-    room.spots.push({ x: ox - 3.4, z: oz - 3.0, r: 1.3, act: 'talk', label: '사장님께 말 걸기' });
-  } else if (kind === 'store') {
-    for (const z of [-2.4, 0.2]) for (const x of [-3.6, 0.2]) {
-      add(3.2, 1.7, 0.8, roomMat('#d9dde2', 0.4), x, 0.85, z, true);
-      for (let k = 0; k < 12; k++) add(0.22, 0.3, 0.2, roomMat(choice(['#e84a5f', '#ffd23f', '#2de2e6', '#7dff9b', '#ff8a1e', '#c77dff', '#f4f4f4']), 0.55), x - 1.35 + (k % 6) * 0.54, 0.4 + Math.floor(k / 6) * 0.65, z + 0.45);
+    if (guest) {
+      for (let k = 0; k < (rng() < 0.4 ? 2 : 1); k++) {
+        const gx = x + (k ? 0.45 : -0.1), gz = z - 0.95;
+        const gp = person(shirt(), pant(), gx, gz, 0, true, { eat: true });
+        add(0.4, 0.08, 0.4, roomMat('#f4f4f4', 0.5), gx, 0.94, z - 0.25);
+        mk(box(0.05, 0.05, 0.35), M('#d9d9e0'), 0, -0.95, 0.15, gp.armR, false);   // 숟가락·젓가락
+      }
     }
-    add(1.2, 2.2, 3.0, roomMat('#dfe6ec', 0.45), -6.2, 1.1, -3.4, true); add(0.05, 1.8, 2.8, new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), -5.58, 1.2, -3.4);
-    add(3.0, 1.05, 1.0, roomMat('#2fa36b', 0.4), 4.6, 0.52, -3.3, true); add(3.1, 0.06, 1.1, roomMat('#f4f4f4', 0.5), 4.6, 1.07, -3.3);
-    add(0.5, 0.35, 0.4, roomMat('#1b1b22', 0.3), 4.0, 1.28, -3.4);
-    person('#33d17a', '#1d1d26', 4.8, -4.3, 0, false);
-    add(4.2, 0.08, 0.6, roomMat('#c9a77a', 0.4), -4.0, 1.05, 4.6); add(4.2, 1.6, 0.05, new THREE.MeshBasicMaterial({ color: 0x9fd8ff }), -4.0, 1.9, 5.32);
-    room.spots.push({ x: ox + 4.6, z: oz - 2.2, r: 1.2, act: 'order', label: '계산대에서 고르기', seat: { x: ox + 4.6, z: oz - 2.3, h: Math.PI, sit: false }, table: { x: ox + 4.6, y: 1.12, z: oz - 2.9 } });
-    room.spots.push({ x: ox - 4.0, z: oz + 3.4, r: 1.3, act: 'order', label: '창가 자리에서 먹기', seat: { x: ox - 4.0, z: oz + 4.0, h: 0, sit: false }, table: { x: ox - 4.0, y: 1.1, z: oz + 4.55 } });
-    for (const x of [-3, 2]) lamp(x, -1, 0xf4f8ff);
+  };
+
+  if (kind === 'restaurant') {
+    room.sound = 'restaurant';
+    const wood = roomMat(pick(['#7a5236', '#5a3a26', '#a0785a', '#3a2a22']), 0.38);
+    const cx = X(-W / 4 - 0.6);
+    add(5.2, 1.1, 1, roomMat('#6b4a36', 0.35), cx, 0.55, -D / 2 + 1.6, true); add(5.4, 0.08, 1.15, roomMat('#c9b79a', 0.45), cx, 1.13, -D / 2 + 1.6);
+    add(1.2, 0.5, 0.6, roomMat('#b9bcc6', 0.45), cx - 1.2, 1.4, -D / 2 + 0.8); add(0.9, 0.35, 0.5, roomMat('#33343c', 0.3), cx + 1.0, 1.32, -D / 2 + 0.8);
+    const ow = person('#f4f4f4', '#2a2a33', cx, -D / 2 + 0.8, 0, false); mk(box(0.66, 0.28, 0.66), roomMat('#f4f4f4', 0.6), 0, 2.35, 0, ow.inner, false); room.owner = ow; room.ownerX = cx;
+    const mc = document.createElement('canvas'); mc.width = 512; mc.height = 288; room.mctx = mc.getContext('2d'); room.mtex = new THREE.CanvasTexture(mc);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.5), new THREE.MeshBasicMaterial({ map: room.mtex })); board.position.set(X(W / 4 + 0.4), 2.2, -D / 2 + 0.14); g.add(board);
+    add(4.6, 2.7, 0.06, roomMat('#5a3a26', 0.3), X(W / 4 + 0.4), 2.2, -D / 2 + 0.1);
+    // 식탁 배치 (가게마다 다르게)
+    const layout = pick([
+      [[-3.6, -0.6], [3.4, -0.6], [-3.6, 2.6], [3.6, 2.6]],
+      [[-4, 0.4], [0, -0.4], [4, 0.4], [-3, 3], [3, 3]],
+      [[-2.8, -0.8], [2.8, -0.8], [-2.8, 2.4], [2.8, 2.4], [0, 1]],
+    ]).map(([x, z]) => [clamp(x, -W / 2 + 1.5, W / 2 - 1.5), clamp(z, -D / 2 + 3.2, D / 2 - 2.6)]);
+    const round = rng() < 0.35;
+    layout.forEach(([x, z], k) => { const free = k % 2 === 0 || k === layout.length - 1, guest = !free || rng() < 0.4; table(x, z, wood, free, guest, round); lamp(x, z); });
+    add(1.0, 2.2, 0.8, roomMat('#dfe6ec', 0.45), X(W / 2 - 1), 1.1, -D / 2 + 0.7, true); add(0.9, 1.6, 0.05, new THREE.MeshBasicMaterial({ color: 0x9fd8ff }), X(W / 2 - 1), 1.3, -D / 2 + 1.12);
+    plant(X(-W / 2 + 0.8), D / 2 - 0.8);
+    if (rng() < 0.5) add(3, 1.6, 0.05, new THREE.MeshBasicMaterial({ color: new THREE.Color(acc) }), X(-W / 2 + 0.2) + flip * 0.0, 1.9, 0).rotation.y = Math.PI / 2;
+    spot(cx, -D / 2 + 3.0, 'talk', '사장님께 말 걸기');
+  } else if (kind === 'store') {
+    room.sound = 'store';
+    const rows = pick([2, 3]);
+    for (let rI = 0; rI < rows; rI++) for (const x of [-3.4, 0.4]) {
+      const z = -D / 2 + 3 + rI * 2.4; if (z > D / 2 - 3) continue;
+      add(3.0, 1.7, 0.8, roomMat('#d9dde2', 0.4), X(x), 0.85, z, true);
+      for (let k = 0; k < 10; k++) add(0.22, 0.3, 0.2, roomMat(choice(['#e84a5f', '#ffd23f', '#2de2e6', '#7dff9b', '#ff8a1e', '#c77dff', '#f4f4f4']), 0.55), X(x - 1.2 + (k % 5) * 0.6), 0.4 + Math.floor(k / 5) * 0.65, z + 0.45);
+    }
+    add(1.2, 2.2, 3.0, roomMat('#dfe6ec', 0.45), X(-W / 2 + 0.8), 1.1, -D / 2 + 2, true); add(0.05, 1.8, 2.8, new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), X(-W / 2 + 1.42), 1.2, -D / 2 + 2);
+    const cx = X(W / 2 - 2.4);
+    add(3.0, 1.05, 1.0, roomMat(acc, 0.4), cx, 0.52, -D / 2 + 2.2, true); add(3.1, 0.06, 1.1, roomMat('#f4f4f4', 0.5), cx, 1.07, -D / 2 + 2.2);
+    add(0.5, 0.35, 0.4, roomMat('#1b1b22', 0.3), cx - 0.6, 1.28, -D / 2 + 2.1);
+    person(acc, '#1d1d26', cx + 0.2, -D / 2 + 1.2, 0, false);
+    add(4.2, 0.08, 0.6, roomMat('#c9a77a', 0.4), X(-W / 4), 1.05, D / 2 - 1.4); add(4.2, 1.6, 0.05, new THREE.MeshBasicMaterial({ color: 0x9fd8ff }), X(-W / 4), 1.9, D / 2 - 0.68);
+    room.spots.push({ x: ox + cx, z: oz - D / 2 + 3.3, r: 1.2, act: 'order', label: '계산대에서 고르기', seat: { x: ox + cx, z: oz - D / 2 + 3.2, h: Math.PI, sit: false }, table: { x: ox + cx, y: 1.12, z: oz - D / 2 + 2.6 } });
+    room.spots.push({ x: ox + X(-W / 4), z: oz + D / 2 - 2.6, r: 1.3, act: 'order', label: '창가 자리에서 먹기', seat: { x: ox + X(-W / 4), z: oz + D / 2 - 2.0, h: 0, sit: false }, table: { x: ox + X(-W / 4), y: 1.1, z: oz + D / 2 - 1.45 } });
+    for (const x of [-3, 2]) lamp(X(x), -1, 0xe8eef8);
   } else if (kind === 'apartment') {
-    add(4.2, 0.04, 3.2, roomMat('#c0392b', 0.35), -3.4, 0.07, 0.6);
-    add(3.2, 0.5, 1.1, roomMat('#3b4a6b', 0.4), -3.4, 0.3, 2.3, true); add(3.2, 0.7, 0.3, roomMat('#3b4a6b', 0.4), -3.4, 0.75, 2.75); for (const sx of [-1.7, 1.7]) add(0.3, 0.7, 1.1, roomMat('#2b3a5b', 0.4), -3.4 + sx, 0.45, 2.3);
-    add(2.6, 0.6, 0.5, roomMat('#5a3a26', 0.35), -3.4, 0.3, -4.9, true); room.tv = add(2.4, 1.3, 0.08, new THREE.MeshBasicMaterial({ color: 0x2de2e6 }), -3.4, 1.35, -5.15);
-    add(1.4, 0.4, 0.7, roomMat('#7a5236', 0.38), -3.4, 0.2, 0.4, true);
-    add(3.6, 1.0, 0.8, roomMat('#e8e1d4', 0.5), 3.4, 0.5, -4.8, true); add(3.6, 0.06, 0.85, roomMat('#9aa0a8', 0.45), 3.4, 1.02, -4.8);
-    add(0.9, 2.0, 0.8, roomMat('#dfe6ec', 0.5), 6.0, 1.0, -4.8, true);
-    add(2.2, 0.6, 3.0, roomMat('#f4f4f4', 0.5), 4.6, 0.3, 2.6, true); add(2.2, 0.15, 0.8, roomMat('#ff8ac0', 0.45), 4.6, 0.67, 1.45); add(2.3, 1.0, 0.15, roomMat('#7a5236', 0.38), 4.6, 0.5, 4.15);
-    for (const x of [-1.5, 1.5]) add(2.4, 1.6, 0.05, new THREE.MeshBasicMaterial({ color: 0x9fd8ff }), x, 2.0, -5.36);
-    lamp(-3.4, 0.6); lamp(3.4, 0);
-    if (typeof makeCatMesh === 'function') { const ct = makeCatMesh(choice(CAT_COLS)); scene.remove(ct.g); g.add(ct.g); ct.g.position.set(-2.4, 0.55, 2.2); ct.inner.rotation.x = -0.45; room.cat = ct; }
-    room.spots.push({ x: ox - 3.4, z: oz + 3.4, r: 1.4, act: 'sofa', label: '소파에 앉아 쉬기', seat: { x: ox - 3.4, z: oz + 2.3, h: Math.PI, sit: true } });
-    room.spots.push({ x: ox + 3.0, z: oz + 2.6, r: 1.4, act: 'sleep', label: '한숨 자기 (체력 회복·저장)' });
-    room.spots.push({ x: ox + 6.0, z: oz - 3.6, r: 1.2, act: 'fridge', label: '냉장고 열기' });
-    room.spots.push({ x: ox - 3.4, z: oz - 3.9, r: 1.3, act: 'tv', label: 'TV 켜고 끄기' });
-    room.spots.push({ x: ox - 2.4, z: oz + 1.4, r: 1.2, act: 'pet', label: '고양이 쓰다듬기' });
+    room.sound = 'home';
+    const sofaC = pick(['#3b4a6b', '#7a5236', '#2f7a5a', '#8a8a95', '#9b2335']);
+    const lv = X(-W / 4 - 0.4), bd = -lv;
+    add(4.2, 0.04, 3.2, roomMat(pick(['#c0392b', '#e8e1d4', '#3b7dd8', '#c9a06a']), 0.35), lv, 0.07, 0.6);
+    add(3.2, 0.5, 1.1, roomMat(sofaC, 0.4), lv, 0.3, 2.3, true); add(3.2, 0.7, 0.3, roomMat(sofaC, 0.4), lv, 0.75, 2.75); for (const sx of [-1.7, 1.7]) add(0.3, 0.7, 1.1, roomMat(shade(sofaC, -0.2), 0.4), lv + sx, 0.45, 2.3);
+    add(2.6, 0.6, 0.5, roomMat('#5a3a26', 0.35), lv, 0.3, -D / 2 + 0.6, true); room.tv = add(2.4, 1.3, 0.08, new THREE.MeshBasicMaterial({ color: 0x2de2e6 }), lv, 1.35, -D / 2 + 0.35);
+    add(1.4, 0.4, 0.7, roomMat('#7a5236', 0.38), lv, 0.2, 0.4, true);
+    add(3.6, 1.0, 0.8, roomMat('#e8e1d4', 0.5), bd, 0.5, -D / 2 + 0.7, true); add(3.6, 0.06, 0.85, roomMat('#9aa0a8', 0.45), bd, 1.02, -D / 2 + 0.7);
+    const fx = bd + flip * 2.4; add(0.9, 2.0, 0.8, roomMat('#dfe6ec', 0.5), fx, 1.0, -D / 2 + 0.7, true);
+    const bedC = pick(['#ff8ac0', '#9fb3c8', '#7dff9b', '#ffd23f']);
+    add(2.2, 0.6, 3.0, roomMat('#f4f4f4', 0.5), bd, 0.3, D / 2 - 2.6, true); add(2.2, 0.15, 0.8, roomMat(bedC, 0.45), bd, 0.67, D / 2 - 3.75); add(2.3, 1.0, 0.15, roomMat('#7a5236', 0.38), bd, 0.5, D / 2 - 1.05);
+    for (const x of [-1.5, 1.5]) add(2.4, 1.6, 0.05, new THREE.MeshBasicMaterial({ color: nightK > 0.6 ? 0x1a2040 : 0x9fd8ff }), x, 2.0, -D / 2 + 0.14);
+    lamp(lv, 0.6); lamp(bd, 0);
+    if (rng() < 0.6) { add(1.2, 0.75, 0.8, roomMat('#7a5236', 0.38), 0, 0.4, -0.5, true); chair(-0.5, 0.2); chair(0.5, 0.2); }   // 식탁
+    if (rng() < 0.5) add(0.8, 2.0, 0.4, roomMat('#8a6448', 0.38), X(-W / 2 + 0.5), 1.0, -1.5, true);   // 책장
+    if (typeof makeCatMesh === 'function' && rng() < 0.7) { const ct = makeCatMesh(choice(CAT_COLS)); scene.remove(ct.g); g.add(ct.g); ct.g.position.set(lv + 1, 0.55, 2.2); ct.inner.rotation.x = -0.45; room.cat = ct; spot(lv + 1, 1.4, 'pet', '고양이 쓰다듬기', 1.2); }
+    spot(lv, 3.4, 'sofa', '소파에 앉아 쉬기', 1.4, { seat: { x: ox + lv, z: oz + 2.3, h: Math.PI, sit: true } });
+    spot(bd - flip * 1.6, D / 2 - 2.6, 'sleep', '한숨 자기 (체력 회복·저장)', 1.4);
+    spot(fx, -D / 2 + 1.9, 'fridge', '냉장고 열기', 1.2);
+    spot(lv, -D / 2 + 1.7, 'tv', 'TV 켜고 끄기', 1.3);
   } else {
-    add(4.4, 1.1, 1.1, roomMat('#3a3f4a', 0.35), 0, 0.55, -3.0, true); add(4.6, 0.08, 1.2, roomMat('#d9d4e4', 0.45), 0, 1.12, -3.0);
-    person('#2b3d6b', '#1d1d26', 0.4, -3.9, 0, false);
-    for (const x of [-4.6, -2.6]) { add(1.6, 2.6, 0.1, roomMat('#b9bcc6', 0.55), x, 1.3, -5.3); add(0.3, 0.2, 0.05, new THREE.MeshBasicMaterial({ color: 0xff8a1e }), x, 2.8, -5.27); }
-    add(0.9, 2.0, 0.9, roomMat('#e84a5f', 0.45), 6.1, 1.0, -1.0, true); add(0.06, 1.3, 0.7, new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), 5.63, 1.2, -1.0);
-    add(2.8, 0.5, 1.0, roomMat('#3b4a6b', 0.4), -4.4, 0.25, 2.6, true); add(2.8, 0.6, 0.25, roomMat('#3b4a6b', 0.4), -4.4, 0.6, 3.05);
-    for (const [x, z] of [[-6.2, -4.7], [6.2, 4.6], [3.6, 4.6]]) { add(0.5, 0.5, 0.5, roomMat('#8a6448', 0.35), x, 0.25, z, true); add(0.7, 1.1, 0.7, roomMat('#3f8f5a', 0.4), x, 1.05, z); }
-    for (const x of [-1.6, 1.6]) add(0.2, 1.0, 0.2, roomMat('#9aa0a8', 0.5), x, 0.5, -1.2, true);
-    person('#1b1b22', '#2a2a33', -4.4, 2.6, Math.PI, true);
-    lamp(0, -1, 0xf4f8ff); lamp(-4, 2, 0xf4f8ff); lamp(4, 2, 0xf4f8ff);
-    room.spots.push({ x: ox - 3.6, z: oz - 4.2, r: 1.6, act: 'elevator', label: '엘리베이터 타기' });
-    room.spots.push({ x: ox + 5.0, z: oz - 1.0, r: 1.2, act: 'vend', label: '자판기 (₩1,000)' });
-    room.spots.push({ x: ox, z: oz - 2.0, r: 1.3, act: 'talk', label: '안내 데스크에 말 걸기' });
+    // ---------- 테마별 건물 내부 ----------
+    room.sound = theme;
+    const desk = (x, z, c = '#7a5236', w = 1.6) => { add(w, 0.08, 0.8, roomMat(c, 0.38), x, 0.78, z, false); add(w, 0.74, 0.06, roomMat(shade(c, -0.2), 0.35), x, 0.4, z - 0.37); addBox(ox + x - w / 2, oz + z - 0.4, ox + x + w / 2, oz + z + 0.4, 'furn'); };
+    const monitor = (x, z, col = 0x3a7ad9) => { add(0.6, 0.38, 0.04, roomMat('#1b1b22', 0.2), x, 1.08, z - 0.2); add(0.54, 0.32, 0.01, new THREE.MeshBasicMaterial({ color: col }), x, 1.08, z - 0.175); };
+    const counter = (x, z, w, c) => { add(w, 1.1, 0.9, roomMat(c, 0.38), x, 0.55, z, true); add(w + 0.1, 0.06, 1.0, roomMat('#f4f4f4', 0.5), x, 1.13, z); };
+    if (theme === 'bank') {
+      counter(0, -D / 2 + 2.4, W - 4, '#c9c4b8');
+      for (let k = 0; k < 4; k++) { const x = -W / 2 + 3 + k * (W - 6) / 3; add(0.04, 0.9, 0.9, new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.35 }), x + 0.8, 1.6, -D / 2 + 2.4); person(choice(['#2d8cff', '#1b1b22', '#f4f4f4']), '#1d1d26', x, -D / 2 + 1.4, 0, false, { idle: true }); add(0.3, 0.2, 0.02, new THREE.MeshBasicMaterial({ color: 0xff3a3a }), x, 2.3, -D / 2 + 2.0); }
+      for (let r0 = 0; r0 < 2; r0++) for (let k = 0; k < 5; k++) chair(X(-3 + k * 0.7), 1.2 + r0 * 1.3, '#2d8cff');
+      for (let k = 0; k < 3; k++) person(shirt(), pant(), X(-3 + k * 1.4), 1.2, Math.PI, true, { idle: true });
+      add(0.6, 1.4, 0.5, roomMat('#2a2a33', 0.35), X(W / 2 - 1), 0.7, 1, true); add(0.4, 0.3, 0.02, new THREE.MeshBasicMaterial({ color: 0x2de2e6 }), X(W / 2 - 1) - flip * 0.26, 1.15, 1);
+      add(0.5, 1.2, 0.4, roomMat('#f4f4f4', 0.5), X(-W / 2 + 1), 0.6, -0.5, true);
+      spot(X(W / 2 - 1.9), 1, 'atm', 'ATM 잔액 조회'); spot(X(-W / 2 + 1.9), -0.5, 'ticket', '번호표 뽑기'); spot(0, -D / 2 + 3.6, 'teller', '창구에 말 걸기', 1.6);
+      room.acts.atm = () => { sfx('click'); say(`ATM: 잔액 ₩${money.toLocaleString('ko-KR')} 입니다.`); };
+      room.acts.ticket = () => { sfx('click'); room.ticket = (room.ticket || 100) + 1; say(`번호표 ${room.ticket}번. 대기 인원 ${3 + Math.floor(Math.random() * 9)}명.`); setTimeout(() => { if (inside.on && inside.room === room) { sfx('ding'); say(`딩동~ ${room.ticket}번 고객님, 창구로 오세요.`); } }, 4000); };
+      room.acts.teller = () => say(choice(['직원: 대출 상담은 예약하셔야 해요.', '직원: 오늘 금리 안내문 가져가세요~', '직원: (번호표 먼저 뽑아 주세요)']));
+    } else if (theme === 'hospital') {
+      counter(X(-W / 4), -D / 2 + 1.8, 4, '#f4f4f4'); person('#f4f4f4', '#9fd8ff', X(-W / 4), -D / 2 + 1.0, 0, false, { idle: true });
+      for (let k = 0; k < 6; k++) chair(X(-W / 2 + 1.6 + k * 0.7), 1.5, '#33d17a');
+      for (let k = 0; k < 2; k++) person(shirt(), pant(), X(-W / 2 + 1.6 + k * 2.1), 1.5, Math.PI, true, { idle: true });
+      for (let k = 0; k < 2; k++) { const x = X(W / 2 - 1.6 - k * 2.6); add(1.0, 0.5, 2.0, roomMat('#f4f4f4', 0.5), x, 0.45, -D / 2 + 1.5, true); add(0.04, 2.0, 2.2, roomMat('#9fd8ff', 0.4), x + 0.9, 1.2, -D / 2 + 1.5); }
+      add(1.6, 0.3, 0.02, new THREE.MeshBasicMaterial({ color: 0x33d17a }), X(-W / 4), 2.6, -D / 2 + 0.14);
+      spot(X(-W / 4), -D / 2 + 3.0, 'clinic', '진료 받기 (₩20,000 · 체력 가득)', 1.5);
+      room.acts.clinic = () => { if (money < 20000) { say('간호사: 진료비가 모자라세요…'); return; } money -= 20000; player.health = player.maxHealth; sfx('pickup'); say('의사: 큰 이상은 없네요. 푹 쉬세요! (체력 가득)'); };
+    } else if (theme === 'police') {
+      for (let k = 0; k < 3; k++) { desk(X(-3.5 + k * 3), -1, '#5a6070'); monitor(X(-3.5 + k * 3), -1); chair(X(-3.5 + k * 3), -0.2); person('#1e3a8a', '#1d1d26', X(-3.5 + k * 3), -0.2, Math.PI, true, { idle: true }); }
+      const cx = X(W / 2 - 2.2); for (let k = 0; k < 8; k++) add(0.06, 2.6, 0.06, roomMat('#8a8f99', 0.4), cx - 1.6 + k * 0.45, 1.3, -D / 2 + 2.4); addBox(ox + cx - 1.8, oz - D / 2, ox + cx + 1.8, oz - D / 2 + 2.5, 'furn');
+      person('#ff8a1e', '#1d1d26', cx, -D / 2 + 1.2, 0, false, { idle: true });
+      for (let k = 0; k < 3; k++) add(0.6, 0.8, 0.02, new THREE.MeshBasicMaterial({ color: 0xf4efe2 }), X(-W / 2 + 1.5 + k * 0.8), 2.0, -D / 2 + 0.14);
+      spot(X(-0.5), 1.4, 'surrender', wanted > 0 ? '자수하기' : '경찰관에게 말 걸기', 1.6);
+      room.acts.surrender = () => { if (wanted > 0) { const fine = Math.floor(money * 0.1); money -= fine; setWanted(0); sfx('fail'); say(`경찰: 자수하셨군요. 벌금 ₩${fine.toLocaleString('ko-KR')}. 수배가 풀렸습니다.`); } else say(choice(['경찰: 무슨 일로 오셨어요?', '경찰: 분실물은 저쪽 창구예요.', '경찰: 요즘 소매치기 조심하세요.'])); };
+    } else if (theme === 'karaoke') {
+      add(4.4, 2.4, 0.1, new THREE.MeshBasicMaterial({ color: 0x1a2a6a }), 0, 1.7, -D / 2 + 0.2); room.screen = add(4.0, 2.0, 0.02, new THREE.MeshBasicMaterial({ color: 0x3a7ad9 }), 0, 1.7, -D / 2 + 0.26);
+      for (const s2 of [-1, 1]) { add(1.0, 0.5, D - 4, roomMat('#ff3ea5', 0.45), s2 * (W / 2 - 1), 0.3, 0.5, true); add(0.3, 0.7, D - 4, roomMat('#c02a85', 0.45), s2 * (W / 2 - 0.6), 0.75, 0.5); }
+      add(1.8, 0.4, 1.0, roomMat('#1b1b22', 0.3), 0, 0.2, 0.8, true);
+      room.disco = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); room.disco.position.set(0, 3.0, 0); g.add(room.disco);
+      for (let k = 0; k < 3; k++) person(shirt(), pant(), X(W / 2 - 1.2), -1 + k * 1.4, -Math.PI / 2 * flip, true, { idle: true });
+      room.update = (dt) => { const h = (gtime * 0.3) % 1; room.screen.material.color.setHSL(h, 0.7, 0.45); room.disco.rotation.y += dt * 2; room.disco.material.color.setHSL((gtime * 0.8) % 1, 0.9, 0.6); };
+      spot(0, -D / 2 + 1.8, 'sing', '마이크 잡고 노래하기', 1.6);
+      room.acts.sing = () => { const notes = [523, 587, 659, 698, 784, 880]; for (let k = 0; k < 10; k++) setTimeout(() => AC && tone('triangle', choice(notes), choice(notes), 0.22, 0.05), k * 240); setTimeout(() => { const sc = 60 + Math.floor(Math.random() * 41); banner(`${sc}점!`, sc >= 95 ? '가수 데뷔해도 되겠어!' : sc >= 80 ? '박수 짝짝짝' : '다음엔 더 잘할 수 있어', 'var(--dusk-1)', 2.4); sfx(sc >= 90 ? 'win' : 'pickup'); }, 2600); };
+    } else if (theme === 'pcbang' || theme === 'comic') {
+      const comic = theme === 'comic';
+      for (let rI = 0; rI < 3; rI++) for (let k = 0; k < 4; k++) {
+        const x = -W / 2 + 2.4 + k * ((W - 4.8) / 3), z = -D / 2 + 2 + rI * 2.6; if (z > D / 2 - 3) continue;
+        if (comic) { add(1.5, 2.2, 0.5, roomMat('#8a6448', 0.38), x, 1.1, z - 0.8, true); for (let b = 0; b < 8; b++) add(0.14, 0.4, 0.3, roomMat(choice(['#e84a5f', '#ffd23f', '#2de2e6', '#7dff9b', '#c77dff']), 0.55), x - 0.6 + b * 0.17, 1.2 + (b % 2) * 0.6, z - 0.62); }
+        else { desk(x, z, '#2a2d38', 1.4); monitor(x, z, choice([0x2de2e6, 0xff3ea5, 0x7dff9b, 0xffd23f])); chair(x, z + 0.8, '#ff3ea5'); if (rng() < 0.55) person(shirt(), pant(), x, z + 0.8, Math.PI, true, { type: true }); }
+      }
+      counter(X(W / 2 - 1.6), D / 2 - 2.4, 2.4, '#2a2d38'); person(acc, '#1d1d26', X(W / 2 - 1.6), D / 2 - 1.5, Math.PI, false, { idle: true });
+      if (comic) { for (let k = 0; k < 2; k++) { add(2, 0.5, 1, roomMat('#c9a06a', 0.4), X(-2 + k * 4), 0.25, 1.6, true); person(shirt(), pant(), X(-2 + k * 4), 1.6, Math.PI, true, { idle: true }); } }
+      spot(X(W / 2 - 1.6), D / 2 - 3.4, comic ? 'comic' : 'game', comic ? '만화책 빌려 읽기 (₩2,000)' : '게임 한 판 (₩1,500)', 1.4);
+      spot(X(W / 2 - 3.2), D / 2 - 3.4, 'ramen', '라면 먹기 (₩3,000 · 체력 +25)', 1.2);
+      room.acts.game = () => { if (money < 1500) return say('돈이 모자란다.'); money -= 1500; sfx('click'); say(choice(['한 판 했다. 이겼다! 기분이 좋다.', '한 판 했다… 졌다. 한 판만 더?', '팀원이 잠수를 탔다. 그래도 이겼다!'])); };
+      room.acts.comic = () => { if (money < 2000) return say('돈이 모자란다.'); money -= 2000; sfx('click'); say(choice(['만화책을 다 읽었다. 다음 권이 궁금하다.', '시간 가는 줄 몰랐다.', '명작이다. 눈물이 날 뻔했다.'])); };
+      room.acts.ramen = () => { if (money < 3000) return say('돈이 모자란다.'); money -= 3000; player.health = Math.min(player.maxHealth, player.health + 25); sfx('eat'); say('PC방 라면은 왜 이렇게 맛있을까. 체력 +25'); };
+    } else if (theme === 'billiards') {
+      for (let k = 0; k < 3; k++) { const x = X(-W / 2 + 3 + k * (W - 6) / 2); add(1.6, 0.8, 2.8, roomMat('#5a3a26', 0.38), x, 0.4, -0.5, true); add(1.4, 0.04, 2.6, roomMat('#2f7a5a', 0.45), x, 0.82, -0.5); for (let b = 0; b < 3; b++) add(0.1, 0.1, 0.1, roomMat(['#f4f4f4', '#e84a5f', '#ffd23f'][b], 0.6), x + rnd(-0.5, 0.5), 0.88, -0.5 + rnd(-1, 1)); lamp(x, -0.5, 0xf4e0b0); if (k !== 1) person(shirt(), pant(), x + 1.0, -0.5, -Math.PI / 2, false, { idle: true }); }
+      for (let k = 0; k < 6; k++) add(0.05, 1.5, 0.05, roomMat('#c9a06a', 0.4), X(-W / 2 + 1 + k * 0.25), 0.9, -D / 2 + 0.3);
+      spot(X(-W / 2 + 3 + (W - 6) / 2), 1.6, 'pool', '당구 한 게임', 1.6);
+      room.acts.pool = () => { sfx('clang'); setTimeout(() => sfx('click'), 200); say(choice(['쓰리쿠션 성공!', '공이 빗나갔다…', '한 큐에 두 개! 오늘 손맛이 좋다.'])); };
+    } else if (theme === 'salon' || theme === 'optician') {
+      const opt = theme === 'optician';
+      for (let k = 0; k < (opt ? 2 : 3); k++) { const x = X(-W / 2 + 2.4 + k * 2.6); add(1.4, 1.6, 0.06, new THREE.MeshBasicMaterial({ color: 0xcfe6f0 }), x, 1.6, -D / 2 + 0.16); chair(x, -D / 2 + 1.3, opt ? '#3b7dd8' : '#1b1b22'); if (k === 0) person(shirt(), pant(), x, -D / 2 + 1.3, 0, true, { idle: true }); }
+      person(opt ? '#f4f4f4' : '#ff8ac0', '#1d1d26', X(-W / 2 + 2.4), -D / 2 + 2.2, Math.PI, false, { type: true });
+      if (opt) for (let k = 0; k < 10; k++) add(0.3, 0.08, 0.05, roomMat(choice(['#1b1b22', '#c9a030', '#9b2335']), 0.5), X(W / 2 - 1.5) + (k % 5) * 0.0, 0.9 + k * 0.15, -1 + (k % 2) * 0.3);
+      counter(X(W / 2 - 1.8), 1.2, 2.2, acc);
+      spot(X(-W / 2 + 5.0), -D / 2 + 2.3, opt ? 'glasses' : 'haircut', opt ? '안경 맞추기 (₩30,000)' : '머리 하기 (₩15,000)', 1.4);
+      room.acts.haircut = () => { if (money < 15000) return say('돈이 모자란다.'); money -= 15000; const c = choice(['#1b1210', '#6b4a2a', '#ffd23f', '#ff3ea5', '#2de2e6', '#f4f4f4']); player.mesh.inner.traverse(o => { if (o.isMesh && o.position.y > 2.15 && o.position.y < 2.35 && Math.abs(o.position.z) < 0.1) o.material = M(c); }); sfx('pickup'); say('머리를 새로 했다! 거울 속 내가 낯설다.'); };
+      room.acts.glasses = () => { if (money < 30000) return say('돈이 모자란다.'); if (player.glasses) return say('이미 안경을 썼다.'); money -= 30000; player.glasses = true; mk(box(0.62, 0.1, 0.06), M('#1b1b22'), 0, 2.0, 0.3, player.mesh.inner, false); sfx('pickup'); say('안경을 맞췄다. 세상이 선명하다!'); };
+    } else if (theme === 'gym') {
+      for (let k = 0; k < 3; k++) { const x = X(-W / 2 + 2 + k * 1.6); add(0.8, 0.3, 1.8, roomMat('#2a2a30', 0.35), x, 0.15, -D / 2 + 1.6, true); add(0.8, 1.2, 0.1, roomMat('#5a5a62', 0.4), x, 0.9, -D / 2 + 0.75); if (k !== 1) person(shirt(), pant(), x, -D / 2 + 1.7, Math.PI, false, { run: true }); }
+      for (let k = 0; k < 2; k++) { const x = X(2 + k * 2.6); add(0.5, 0.45, 1.6, roomMat('#1b1b22', 0.35), x, 0.22, 0.5, true); add(1.8, 0.06, 0.06, roomMat('#b9bcc6', 0.5), x, 1.1, 0.0); }
+      add(0.4, 1.2, 3, roomMat('#5a5a62', 0.4), X(W / 2 - 0.5), 0.6, -1.5, true);
+      for (let k = 0; k < 8; k++) add(0.2, 0.2, 0.2, roomMat('#1b1b22', 0.3), X(W / 2 - 0.5), 0.3 + (k % 4) * 0.25, -2.6 + Math.floor(k / 4) * 1.8);
+      spot(X(2), 1.8, 'workout', '운동하기 (기력 가득 · 최대 체력 +2)', 1.4);
+      room.acts.workout = () => { if (room.worked) return say('오늘 운동은 이걸로 충분하다.'); room.worked = true; player.stam = 100; player.tired = false; player.maxHealth = Math.min(200, player.maxHealth + 2); sfx('pickup'); say('땀 흘려 운동했다! 최대 체력 +2'); };
+    } else if (theme === 'clothing' || theme === 'bookstore') {
+      const books = theme === 'bookstore';
+      for (let rI = 0; rI < 2; rI++) for (let k = 0; k < 3; k++) {
+        const x = -W / 2 + 2.5 + k * (W - 5) / 2, z = -D / 2 + 2.2 + rI * 3;
+        if (books) { add(2.4, 1.8, 0.5, roomMat('#8a6448', 0.38), x, 0.9, z, true); for (let b = 0; b < 12; b++) add(0.16, 0.36, 0.28, roomMat(choice(['#e84a5f', '#ffd23f', '#2de2e6', '#7dff9b', '#c77dff', '#f4f4f4', '#3b7dd8']), 0.55), x - 1.0 + (b % 6) * 0.38, 0.5 + Math.floor(b / 6) * 0.6, z + 0.3); }
+        else { add(2.0, 0.05, 0.05, roomMat('#b9bcc6', 0.5), x, 1.6, z); add(0.06, 1.6, 0.06, roomMat('#b9bcc6', 0.5), x - 0.95, 0.8, z, true); add(0.06, 1.6, 0.06, roomMat('#b9bcc6', 0.5), x + 0.95, 0.8, z, true); for (let b = 0; b < 6; b++) add(0.28, 0.8, 0.05, roomMat(choice(['#e84a5f', '#1b1b22', '#f4f4f4', '#3b7dd8', '#c9a06a', '#ff8ac0']), 0.5), x - 0.75 + b * 0.3, 1.15, z); }
+      }
+      counter(X(W / 2 - 1.8), D / 2 - 2.6, 2.4, acc); person(acc, '#1d1d26', X(W / 2 - 1.8), D / 2 - 1.8, Math.PI, false, { idle: true });
+      for (let k = 0; k < 2; k++) person(shirt(), pant(), rr(-W / 2 + 2, W / 2 - 4), rr(-1, 2), rr(0, TAU), false, { walk: { ax: ox + rr(-4, 4), az: oz + rr(-1, 2), bx: ox + rr(-4, 4), bz: oz + rr(-1, 2), t: rr(0, 6), sp: 0.25 } });
+      if (!books) { add(1.2, 2.0, 0.08, new THREE.MeshBasicMaterial({ color: 0xcfe6f0 }), X(-W / 2 + 0.3), 1.2, 0).rotation.y = Math.PI / 2; }
+      spot(X(W / 2 - 1.8), D / 2 - 3.6, books ? 'book' : 'clothes', books ? '책 사기 (₩15,000)' : '옷 사 입기 (₩40,000)', 1.4);
+      room.acts.book = () => { if (money < 15000) return say('돈이 모자란다.'); money -= 15000; sfx('coin'); say(choice(['『서울 맛집 지도』를 샀다.', '『한강 산책 가이드』를 샀다.', '추리 소설 한 권을 샀다.'])); };
+      room.acts.clothes = () => { if (money < 40000) return say('돈이 모자란다.'); money -= 40000; const c = choice(['#e84a5f', '#2de2e6', '#ffd23f', '#7dff9b', '#a46bff', '#f4f4f4', '#1b1b22']); player.mesh.inner.traverse(o => { if (o.isMesh && o.position.y > 0.9 && o.position.y < 1.5 && Math.abs(o.position.x) < 0.1) o.material = M(c); }); sfx('pickup'); say('새 옷으로 갈아입었다!'); };
+    } else if (theme === 'garage') {
+      add(2.2, 0.1, 4.6, roomMat('#1b1b22', 0.3), X(-2), 0.1, -0.5); add(0.3, 1.5, 0.3, roomMat('#ffd23f', 0.5), X(-3.3), 0.75, -2.5, true); add(0.3, 1.5, 0.3, roomMat('#ffd23f', 0.5), X(-0.7), 0.75, -2.5, true);
+      add(1.9, 0.7, 4.0, roomMat(choice(CITY_CARS), 0.45), X(-2), 1.2, -0.5, true); add(1.7, 0.5, 2.0, roomMat('#1c2640', 0.4), X(-2), 1.75, -0.7);
+      for (let k = 0; k < 4; k++) add(0.5, 0.5, 0.5, roomMat('#c0392b', 0.45), X(W / 2 - 1), 0.25 + k * 0.5, -D / 2 + 1.0, true);
+      add(3, 0.06, 0.5, roomMat('#8a8f99', 0.45), X(W / 2 - 2.5), 1.2, -D / 2 + 0.3); for (let k = 0; k < 6; k++) add(0.06, 0.4, 0.06, roomMat('#d9d9e0', 0.5), X(W / 2 - 3.8 + k * 0.5), 1.5, -D / 2 + 0.2);
+      person('#2b5fd9', '#2b3d6b', X(-0.4), 0.5, -Math.PI / 2 * flip, false, { type: true });
+      spot(X(-0.2), 1.6, 'talk', '정비사에게 말 걸기', 1.4);
+    } else {   // office / realestate
+      const re = theme === 'realestate';
+      const cols = re ? 2 : pick([3, 4]), rows = re ? 1 : 2;
+      for (let rI = 0; rI < rows; rI++) for (let k = 0; k < cols; k++) {
+        const x = -W / 2 + 2.5 + k * (W - 5) / Math.max(1, cols - 1), z = -D / 2 + 2.4 + rI * 3.2;
+        desk(x, z, re ? '#7a5236' : pick(['#d9dce2', '#7a5236'])); monitor(x, z); chair(x, z + 0.8, acc);
+        if (rng() < 0.6) person(shirt(), pant(), x, z + 0.8, Math.PI, true, { type: true });
+      }
+      if (re) { for (let k = 0; k < 6; k++) add(0.7, 0.9, 0.02, new THREE.MeshBasicMaterial({ color: 0xf4efe2 }), X(-W / 2 + 1.5 + k * 0.9), 2.0, -D / 2 + 0.14); }
+      add(0.4, 1.1, 0.4, roomMat('#9fd8ff', 0.5), X(W / 2 - 0.8), 0.55, D / 2 - 2.5, true);   // 정수기
+      add(0.9, 0.9, 0.6, roomMat('#d9dce2', 0.45), X(-W / 2 + 0.8), 0.45, D / 2 - 2.5, true);   // 복합기
+      plant(X(W / 2 - 0.8), -D / 2 + 0.8);
+      add(0.9, 2.0, 0.9, roomMat('#e84a5f', 0.45), X(-W / 2 + 0.8), 1.0, 0.3, true); add(0.06, 1.3, 0.7, new THREE.MeshBasicMaterial({ color: 0xbfe9ff }), X(-W / 2 + 1.27), 1.2, 0.3);
+      spot(X(-W / 2 + 1.9), 0.3, 'vend', '자판기 (₩1,000)', 1.2);
+      spot(X(-W / 2 + 2.5), -D / 2 + 3.6, 'talk', re ? '중개사에게 집 물어보기' : '직원에게 말 걸기', 1.4);
+      if (re) room.acts.talk = () => say(choice(['중개사: 요즘 한강 뷰는 많이 비싸요~', '중개사: 옥탑방도 나름 낭만 있죠.', '중개사: 역세권 원룸 하나 있는데 보실래요?']));
+    }
+    for (let k = 0; k < 3; k++) lamp(-W / 2 + W * (k + 0.5) / 3, -0.5, theme === 'karaoke' ? 0xff3ea5 : theme === 'pcbang' ? 0x2de2e6 : 0xe8e4d8);
   }
   return room;
+}
+// 건물 간판·위치로 실내 종류를 고른다
+function shopBuildingInfo(sh) {   // 가게 문 앞 → 그 가게가 들어 있는 건물
+  let best = null, bd = 30;
+  for (const b of LAYOUT.buildings) { const d = Math.hypot(b.x - sh.x, b.z - sh.z) - Math.max(b.w, b.d) / 2; if (d < bd) { bd = d; best = b; } }
+  const id = 's' + (sh.key || '') + Math.round(sh.x) + ',' + Math.round(sh.z), seed = Math.abs(Math.round(sh.x * 97 + sh.z * 53)) + (sh.key || '').length * 13 + 1;
+  return { id: best ? 'b' + Math.round(best.x) + ',' + Math.round(best.z) + (sh.key || '') : id, seed, theme: '', label: sh.title };
+}
+const WORD_THEME = { '노래방': 'karaoke', 'PC방': 'pcbang', '만화방': 'comic', '당구장': 'billiards', '부동산': 'realestate', '미용실': 'salon', '안경': 'optician' };
+function buildingInfo(b) {
+  const id = 'b' + Math.round(b.x) + ',' + Math.round(b.z), seed = Math.abs(Math.round(b.x * 131 + b.z * 71 + (b.seed || 0) * 7)) + 1;
+  if (b.kind === 'apt' || b.kind === 'safehouse') return { kind: 'apartment', theme: 'apartment', label: b.kind === 'safehouse' ? '우리 집' : '아파트', id, seed };
+  const SP = { bank: ['bank', '은행'], hospital: ['hospital', '병원'], police: ['police', '경찰서'], garage: ['garage', '카센터'] };
+  if (SP[b.kind]) return { kind: 'lobby', theme: SP[b.kind][0], label: SP[b.kind][1], id, seed };
+  const w = b.word || b.vword;
+  if (w && FOOD[w] && EAT_TYPES.has(FOOD[w].type)) return { kind: FOOD[w].type === 'store' ? 'store' : 'restaurant', theme: '', label: FOOD[w].title, id, seed, sh: { ...FOOD[w], key: w, x: b.x, z: b.z } };
+  if (w && WORD_THEME[w]) return { kind: 'lobby', theme: WORD_THEME[w], label: w, id, seed };
+  const r0 = mulberry32(seed)(), th = r0 < 0.4 ? 'office' : r0 < 0.55 ? 'clothing' : r0 < 0.7 ? 'bookstore' : r0 < 0.82 ? 'gym' : r0 < 0.92 ? 'pcbang' : 'karaoke';
+  const LB = { office: '사무실', clothing: '옷가게', bookstore: '서점', gym: '헬스장', pcbang: 'PC방', karaoke: '노래방' };
+  return { kind: 'lobby', theme: th, label: LB[th], id, seed };
 }
 // ============ 랜드마크 체험관 (실제 장소를 참고) ============
 function panoTex(mode, river) {   // 전망대 창밖 풍경
@@ -5950,7 +6130,11 @@ function makeFood(kind) {
 }
 function enterInside(kind, sh, bld) {
   cancelAct(); hornOff();
-  const room = ROOMS[kind] || (ROOMS[kind] = kind.startsWith('lm_') ? buildLandmarkRoom(kind.slice(3)) : buildRoom(kind));
+  if (sh && !bld) { const bi = shopBuildingInfo(sh); bld = { ...bi, ret: { x: player.pos.x, z: player.pos.y, h: player.h + Math.PI } }; }
+  if (bld && bld.sh && !sh) sh = bld.sh;
+  const id = kind.startsWith('lm_') ? kind : (bld && bld.id ? kind + ':' + bld.id : kind);
+  const room = ROOMS[id] || (ROOMS[id] = kind.startsWith('lm_') ? buildLandmarkRoom(kind.slice(3)) : buildRoom(kind, bld ? bld.seed || 1 : 1, bld ? bld.theme || '' : '', sh));
+  if (bld && bld.label && !room.label) room.label = bld.label;
   Object.assign(inside, { on: true, kind, room, sh, phase: 'enter', t: 0, spot: null, sitting: null, snack: false, regen: false,
     ret: bld ? bld.ret : { x: player.pos.x, z: player.pos.y, h: player.h + Math.PI } });
   $('fadeFx').style.opacity = '1'; sfx('door'); setText(hud.hint, 'hint', '');
@@ -6010,7 +6194,7 @@ function insideAct(sp) {
     inside.snack = true; player.health = Math.min(player.maxHealth, player.health + 15); sfx('eat'); say('냉장고에서 우유를 꺼내 마셨다. 체력 +15'); return;
   }
   if (sp.act === 'tv') { if (room.tv) { room.tv.visible = !room.tv.visible; sfx('click'); } return; }
-  if (sp.act === 'pet') { if (room.cat) { sfx('purr'); setTimeout(() => sfx('meow'), 300); puff('pow', room.ox - 2.4, 1.3, room.oz + 2.2, 3, 0.6, 2, 0.18, 0.8); say('우리 집 고양이가 골골거린다.'); } return; }
+  if (sp.act === 'pet') { if (room.cat) { sfx('purr'); setTimeout(() => sfx('meow'), 300); puff('pow', room.ox + room.cat.g.position.x, 1.3, room.oz + room.cat.g.position.z, 3, 0.6, 2, 0.18, 0.8); say('우리 집 고양이가 골골거린다.'); } return; }
   if (sp.act === 'vend') {
     if (money < 1000) { say('돈이 모자란다.'); sfx('click'); return; }
     money -= 1000; player.health = Math.min(player.maxHealth, player.health + 15); player.buffs.speed = Math.max(player.buffs.speed || 0, 20);
@@ -6030,13 +6214,14 @@ function updateInside(dt) {
       camera.fov = 45; camera.near = 0.3; camera.updateProjectionMatrix();
       inside.phase = 'walk'; inside.t = 0; $('fadeFx').style.opacity = '0';
       if (room.onEnter) room.onEnter();
-      if (room.enterMsg) say(room.enterMsg); else say(inside.kind === 'restaurant' ? choice([`사장님: 어서 오세요! ${inside.sh.title}입니다.`, '사장님: 아무 데나 앉으세요~']) : inside.kind === 'store' ? '점원: 어서 오세요~' : inside.kind === 'apartment' ? '집에 왔다. 편하게 쉬자.' : '건물 로비에 들어왔다.');
+      const TM = { bank: '은행에 들어왔다. 번호표부터 뽑자.', hospital: '병원 로비. 소독약 냄새가 난다.', police: '경찰서 민원실이다.', karaoke: '노래방이다! 화면이 번쩍번쩍.', pcbang: 'PC방. 키보드 소리가 가득하다.', comic: '만화방이다. 조용히 책장 넘기는 소리.', billiards: '당구장. 공 부딪히는 소리가 들린다.', salon: '미용실이다. 드라이기 소리가 윙윙.', optician: '안경점에 들어왔다.', gym: '헬스장. 쇳소리와 기합 소리!', clothing: '옷가게에 들어왔다.', bookstore: '서점이다. 종이 냄새가 좋다.', realestate: '부동산 사무소다.', office: '사무실 건물에 들어왔다.', garage: '카센터 정비실이다.' };
+      if (room.enterMsg) say(room.enterMsg); else if (TM[room.theme]) say(TM[room.theme]); else say(inside.kind === 'restaurant' ? choice([`사장님: 어서 오세요! ${inside.sh.title}입니다.`, '사장님: 아무 데나 앉으세요~']) : inside.kind === 'store' ? '점원: 어서 오세요~' : inside.kind === 'apartment' ? '집에 왔다. 편하게 쉬자.' : '건물 로비에 들어왔다.');
     }
     pressed.clear(); return;
   }
   if (inside.phase === 'leave') {
     if (inside.t >= 0.3) {
-      room.g.visible = false; inside.on = false;
+      room.g.visible = false; inside.on = false; stopIndoorAudio();
       const r0 = inside.ret; player.pos.set(r0.x, r0.z); player.h = r0.h; resolveCircle(player.pos, 0.5);
       pm.g.position.set(player.pos.x, groundY(player.pos.x, player.pos.y), player.pos.y);
       $('fadeFx').style.opacity = '0'; setText(hud.hint, 'hint', '');
@@ -6079,10 +6264,12 @@ function updateInside(dt) {
   if (room.update) room.update(dt);
   for (const n of room.npcs) { n.ph += dt;
     if (n.walk) { const w = n.walk; w.t += dt * w.sp; const k = (Math.sin(w.t) + 1) / 2, dir = Math.cos(w.t) >= 0 ? 1 : -1;
-      n.p.g.position.set(w.ax + (w.bx - w.ax) * k, 0, w.az + (w.bz - w.az) * k); n.p.g.rotation.y = Math.atan2((w.bx - w.ax) * dir, (w.bz - w.az) * dir); animPerson(n.p, w.t * 9, 1); continue; }
+      n.p.g.position.set(w.ax + (w.bx - w.ax) * k - room.ox, 0, w.az + (w.bz - w.az) * k - room.oz); n.p.g.rotation.y = Math.atan2((w.bx - w.ax) * dir, (w.bz - w.az) * dir); animPerson(n.p, w.t * 9, 1); continue; }
     if (n.idle) continue;
+    if (n.run) { animPerson(n.p, n.ph * 13, 1); continue; }
+    if (n.type) { n.p.armL.rotation.x = -1.25 + Math.sin(n.ph * 17) * 0.06; n.p.armR.rotation.x = -1.25 + Math.cos(n.ph * 15) * 0.06; continue; }
     if (n.sit) n.p.armR.rotation.x = -1.0 - Math.abs(Math.sin(n.ph * 2.2)) * 0.5; else { n.p.armL.rotation.x = -0.9 + Math.sin(n.ph * 4) * 0.35; n.p.armR.rotation.x = -1.0 + Math.cos(n.ph * 3.3) * 0.3; } }
-  if (room.owner) { room.owner.g.position.x = -3.4 + Math.sin(gtime * 0.6) * 1.0; room.owner.g.rotation.y = Math.sin(gtime * 0.6) * 0.4; }
+  if (room.owner) { room.owner.g.position.x = (room.ownerX ?? -3.4) + Math.sin(gtime * 0.6) * 1.0; room.owner.g.rotation.y = Math.sin(gtime * 0.6) * 0.4; }
   if (room.tv && room.tv.visible) room.tv.material.color.setHSL((gtime * 0.07) % 1, 0.6, 0.45 + Math.sin(gtime * 9) * 0.05);
   if (room.cat) room.cat.tail.rotation.y = Math.sin(gtime * 1.5) * 0.6;
   // 카메라: 위에서 비스듬히, 방 안에서만
@@ -6091,10 +6278,89 @@ function updateInside(dt) {
   if (room.look) { camera.position.set(room.look.px, room.look.py, room.look.pz); camera.lookAt(room.look.tx, room.look.ty, room.look.tz); }
   else { camera.position.set(cx, ch, cz + ch * 0.76); camera.lookAt(cx, 0, cz - 0.4); }
   sun.position.set(room.ox + 20, 60, room.oz + 10); sun.target.position.set(room.ox, 0, room.oz);
-  updateParticles(dt); updateHud(dt);
+  updateParticles(dt); updateHud(dt); updateIndoorAudio(dt, room);
   pressed.clear();
 }
 const _v3 = new THREE.Vector3();
+// ============ 실내 소리: 바깥 소리를 끄고 방마다 다른 소리 ============
+let inSndT = 0, inBeatT = 0;
+function blip(f0, f1, dur, vol, type = 'sine', delay = 0) { if (delay) setTimeout(() => AC && !muted && tone(type, f0, f1, dur, vol), delay); else tone(type, f0, f1, dur, vol); }
+function voiceBlips(n, base, vol) {   // 사람 말소리 흉내: 짧은 음절 여러 개
+  let at = 0;
+  for (let i = 0; i < n; i++) { const f = base * (0.85 + Math.random() * 0.4); blip(f, f * (0.8 + Math.random() * 0.35), 0.07 + Math.random() * 0.08, vol, Math.random() < 0.5 ? 'triangle' : 'sine', at); at += 70 + Math.random() * 110; }
+}
+function slurp(vol) {   // 후루룩
+  if (!AC) return;
+  const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.35);
+  g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+  s.connect(f); f.connect(g); outNode(g); s.start(t, Math.random()); s.stop(t + 0.45);
+}
+function updateIndoorAudio(dt, room) {
+  if (!AC) return;
+  const t = AC.currentTime, on = !muted && inside.phase !== 'enter' && inside.phase !== 'leave';
+  // 바깥 소리 끄기 (엔진·사이렌·바람·강물·불), 비는 창 너머로 작게
+  for (const g of [ambGain, sirGain, skidGain, engGain, engHarmGain, engNoiseGain]) if (g) g.gain.setTargetAtTime(0, t, 0.08);
+  for (const k of ['river', 'fire']) if (LOOPS[k]) LOOPS[k].g.gain.setTargetAtTime(0, t, 0.1);
+  if (LOOPS.rain) { LOOPS.rain.f.frequency.setTargetAtTime(420, t, 0.15); LOOPS.rain.g.gain.setTargetAtTime(on ? weather.rain * 0.035 : 0, t, 0.3); }
+  const snd = room.sound || 'hall';
+  // 방 울림 (냉장고·환풍기 같은 낮은 웅웅)
+  const hum = loopNode('roomtone', 'lowpass', snd === 'store' ? 320 : 200, 0, 0.35);
+  hum.g.gain.setTargetAtTime(on ? (snd === 'store' ? 0.05 : snd === 'gym' ? 0.045 : 0.028) : 0, t, 0.3);
+  // 웅성웅성 (여러 사람이 말하는 소리)
+  const CH = { restaurant: 0.05, bank: 0.022, hospital: 0.018, police: 0.016, store: 0.01, pcbang: 0.02, karaoke: 0.012, billiards: 0.02, gym: 0.015, clothing: 0.014, hall: 0.03, home: 0 };
+  const ch = loopNode('chatter', 'bandpass', 750, 1.8, 0.75);
+  const lvl = (CH[snd] ?? 0.012) * (snd === 'home' && room.tv && room.tv.visible ? 0 : 1);
+  ch.g.gain.setTargetAtTime(on ? lvl * (0.65 + 0.35 * Math.sin(gtime * 1.7) * Math.sin(gtime * 0.63 + 1)) : 0, t, 0.15);
+  ch.f.frequency.setTargetAtTime(620 + 260 * Math.sin(gtime * 2.3) * Math.sin(gtime * 0.9), t, 0.1);
+  const tvl = loopNode('tvsnd', 'bandpass', 1100, 2.5, 1.1);   // TV 소리
+  tvl.g.gain.setTargetAtTime(on && snd === 'home' && room.tv && room.tv.visible ? 0.02 * (0.6 + 0.4 * Math.abs(Math.sin(gtime * 5))) : 0, t, 0.08);
+  if (!on) return;
+  inSndT -= dt; inBeatT -= dt;
+  if (snd === 'karaoke' && inBeatT <= 0) {   // 옆방에서 새어 나오는 반주
+    inBeatT = 0.46; const b = Math.floor(gtime / 0.46) % 8, root = [220, 220, 175, 196][Math.floor(gtime / 3.68) % 4];
+    blip(110, 45, 0.16, 0.12); if (b % 2) noise(0.04, 0.05, 7000);
+    if (b % 4 === 0) blip(root, root, 0.4, 0.025, 'triangle');
+    if (Math.random() < 0.35) blip(root * 2 * choice([1, 1.25, 1.5, 2]), root * 2 * choice([1, 1.12]), 0.3, 0.018, 'square');
+  }
+  if (inSndT > 0) return;
+  const r = Math.random();
+  _pan = rnd(-0.6, 0.6); _vol = rnd(0.5, 1);
+  switch (snd) {
+    case 'restaurant':   // 먹는 소리: 숟가락·그릇·후루룩·쩝쩝·말소리·웃음
+      inSndT = rnd(0.25, 0.9);
+      if (r < 0.28) { const f = rnd(2600, 4200); blip(f, f * 0.98, 0.14, 0.035); if (Math.random() < 0.5) blip(f * 1.3, f * 1.28, 0.1, 0.025, 'sine', 90); }   // 쨍그랑 (수저·그릇)
+      else if (r < 0.42) { blip(rnd(1500, 1900), 1400, 0.08, 0.03, 'triangle'); noise(0.05, 0.06, 2500); }   // 숟가락이 그릇에 탁
+      else if (r < 0.55) slurp(0.09 * _vol);   // 후루룩
+      else if (r < 0.68) { for (let i = 0; i < 3; i++) setTimeout(() => AC && noise(0.05, 0.08, 1500), i * 150); }   // 쩝쩝
+      else if (r < 0.9) voiceBlips(3 + (Math.random() * 5 | 0), rnd(170, 300), 0.022);   // 이야기
+      else { for (let i = 0; i < 5; i++) blip(380 - i * 18, 330 - i * 18, 0.1, 0.022, 'triangle', i * 120); }   // 하하하
+      break;
+    case 'store': inSndT = rnd(1.5, 4); if (r < 0.5) blip(1800, 1800, 0.09, 0.04, 'square'); else if (r < 0.7) { blip(1319, 1310, 0.3, 0.03); blip(988, 980, 0.4, 0.03, 'sine', 220); } else voiceBlips(3, 240, 0.02); break;
+    case 'home': inSndT = 1; blip(2200, 2100, 0.02, 0.012, 'square'); break;   // 시계 똑딱
+    case 'pcbang': inSndT = rnd(0.05, 0.25); if (r < 0.75) noise(0.02, 0.05, 4500); else if (r < 0.9) blip(2400, 2200, 0.015, 0.03, 'square'); else voiceBlips(2, 260, 0.03); break;
+    case 'comic': inSndT = rnd(1.5, 4); noise(0.25, 0.04, 3500); break;   // 책장 넘기는 소리
+    case 'billiards': inSndT = rnd(0.8, 2.5); if (r < 0.6) { blip(2100, 1500, 0.04, 0.06, 'square'); if (Math.random() < 0.5) blip(1900, 1400, 0.04, 0.04, 'square', 180); } else voiceBlips(3, 200, 0.02); break;
+    case 'gym': inSndT = rnd(0.6, 2); if (r < 0.5) { blip(420, 140, 0.25, 0.06, 'square'); noise(0.1, 0.12, 2600); } else if (r < 0.75) blip(140, 110, 0.18, 0.04, 'sawtooth'); else noise(0.3, 0.03, 900); break;
+    case 'salon': case 'optician': inSndT = rnd(0.6, 2.2); if (r < 0.4) { for (let i = 0; i < 3; i++) setTimeout(() => AC && noise(0.03, 0.06, 6500), i * 110); } else if (r < 0.6) noise(1.2, 0.035, 3200); else voiceBlips(4, 280, 0.022); break;
+    case 'bank': case 'hospital': case 'police': case 'office': case 'realestate': case 'clothing': case 'bookstore': case 'garage':
+      inSndT = rnd(0.5, 2);
+      if (snd === 'garage' && r < 0.5) { blip(420, 140, 0.22, 0.06, 'square'); noise(0.15, 0.2, 2600); }
+      else if (r < 0.45 && snd !== 'clothing' && snd !== 'bookstore') { for (let i = 0; i < 6; i++) setTimeout(() => AC && noise(0.02, 0.04, 4000), i * rnd(70, 140)); }   // 타자
+      else if (r < 0.55 && (snd === 'office' || snd === 'police' || snd === 'realestate')) { for (let i = 0; i < 4; i++) blip(1400, 1400, 0.08, 0.025, 'square', i * 120); }   // 전화벨
+      else if (r < 0.62 && snd === 'hospital') blip(980, 980, 0.12, 0.02);   // 기계 삑
+      else if (r < 0.8) { noise(0.05, 0.05, 700); setTimeout(() => AC && noise(0.05, 0.05, 700), 420); }   // 발소리
+      else voiceBlips(3 + (Math.random() * 3 | 0), rnd(180, 280), 0.018);
+      break;
+    default: inSndT = rnd(0.6, 2); if (r < 0.6) voiceBlips(3, rnd(180, 300), 0.02); else { noise(0.05, 0.05, 700); setTimeout(() => AC && noise(0.05, 0.05, 700), 400); }
+  }
+  _vol = 1; _pan = 0;
+}
+function stopIndoorAudio() {
+  if (!AC) return; const t = AC.currentTime;
+  for (const k of ['roomtone', 'chatter', 'tvsnd']) if (LOOPS[k]) LOOPS[k].g.gain.setTargetAtTime(0, t, 0.1);
+  if (LOOPS.rain) LOOPS.rain.f.frequency.setTargetAtTime(2600, t, 0.2);
+}
 function updateHud(dt) {
   setText($('clock'), 'clock', clockText());
   setText(hud.money, 'money', '₩' + money.toLocaleString('ko-KR'));
