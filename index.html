@@ -2038,6 +2038,10 @@ const SPEC = {   // max: 최고속도(m/s, ×3.6 = km/h), acc: 가속, hand: 핸
   tank:      { name: '전차', max: 11, acc: 2.8, hand: 0.75, offs: [2.4, 0, -2.4], r: 1.9, wheels: [[-1.5, 2.2], [1.5, 2.2], [-1.5, -2.2], [1.5, -2.2]], wr: 0.5, big: true, tank: true },
   boat:      { name: '한강 보트', max: 13, acc: 3.4, hand: 0.95, offs: [1.5, -1.5], r: 1.25, wheels: [[-0.9, 1.5], [0.9, 1.5], [-0.9, -1.5], [0.9, -1.5]], wr: 0.3, boat: true },
   bike:      { name: '따릉이', max: 11.5, acc: 3.8, hand: 1.5, offs: [0.4, -0.4], r: 0.55, wheels: [[0, 0.72], [0, -0.66]], wr: 0.36, small: true, bike: true },
+  pickup:    { name: '픽업트럭', max: 26, acc: 5.4, hand: 0.92, offs: [1.6, -1.6], r: 1.2, wheels: [[-1.05, 1.75], [1.05, 1.75], [-1.05, -1.6], [1.05, -1.6]], wr: 0.48 },
+  dump:      { name: '덤프트럭', max: 19, acc: 3.0, hand: 0.74, offs: [2.6, 0, -2.6], r: 1.4, wheels: [[-1.2, 2.6], [1.2, 2.6], [-1.2, -1.6], [1.2, -1.6]], wr: 0.6, big: true },
+  sportbike: { name: '바이크', max: 34, acc: 9.5, hand: 1.45, offs: [0.5, -0.5], r: 0.6, wheels: [[0, 0.82], [0, -0.78]], wr: 0.33, small: true },
+  foodtruck: { name: '푸드트럭', max: 21, acc: 3.8, hand: 0.85, offs: [1.6, -1.6], r: 1.2, wheels: [[-1.0, 1.7], [1.0, 1.7], [-1.0, -1.7], [1.0, -1.7]], wr: 0.44 },
   firetruck: { name: '소방차', max: 21, acc: 3.2, hand: 0.74, offs: [3.0, 0, -3.0], r: 1.35, wheels: [[-1.15, 3.0], [1.15, 3.0], [-1.15, -2.7], [1.15, -2.7]], wr: 0.55, big: true },
 };
 // 차종별 엔진음: 파형, 공회전/최고 회전 주파수, 기어 수, 필터, 음량
@@ -2065,6 +2069,10 @@ const ENGINE = {
   tank:      { wave: 'sawtooth', idle: 20, top: 52, gears: 3, cut: 240, sub: 1, vol: 0.1 },
   boat:      { wave: 'sawtooth', idle: 46, top: 150, gears: 1, cut: 650, sub: 0.7, vol: 0.06 },
   bike:      { wave: 'triangle', idle: 30, top: 60, gears: 1, cut: 200, sub: 0, vol: 0 },
+  pickup:    { wave: 'sawtooth', idle: 33, top: 120, gears: 6, cut: 480, sub: 0.75, vol: 0.07 },
+  dump:      { wave: 'square', idle: 22, top: 70, gears: 5, cut: 280, sub: 1, vol: 0.08 },
+  sportbike: { wave: 'sawtooth', idle: 90, top: 420, gears: 6, cut: 3000, sub: 0.15, vol: 0.06 },
+  foodtruck: { wave: 'square', idle: 32, top: 100, gears: 5, cut: 430, sub: 0.75, vol: 0.065 },
 };
 const geoCache = {};
 const G3 = (w, h, d) => geoCache[w + ',' + h + ',' + d] || (geoCache[w + ',' + h + ',' + d] = box(w, h, d));
@@ -2120,6 +2128,44 @@ function updateCarAlarms(dt) {
       mk(box(0.3, 0.02, GAP * 2 - 0.6), M('#e8e6ee'), x0 + 3.2, 0.37, cz + 0.1, scene, false);   // 안쪽 정지선
     }
   }
+}
+
+// ---- 경광등: 빨강·파랑이 번갈아 두 번씩 번쩍(스트로브) → 차 위 빛번짐 + 바닥·주변에 비치는 색 + 가까운 한 대는 진짜 빛
+function sirenFlash(t) {
+  const ph = (t * 1.6) % 1, f = (a, b) => ph > a && ph < b ? 1 : 0;
+  return [Math.max(f(0, 0.09), f(0.15, 0.24)) + 0.12 * Math.max(0, Math.sin(ph * TAU)), Math.max(f(0.5, 0.59), f(0.65, 0.74)) + 0.12 * Math.max(0, -Math.sin(ph * TAU))];
+}
+const SIREN_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); if (g && g.createRadialGradient) { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); } return new THREE.CanvasTexture(c); })();
+const SIREN_PL = LOW_GPU ? null : [new THREE.PointLight(0xff2030, 0, 22, 1.4), new THREE.PointLight(0x2a5cff, 0, 22, 1.4)];
+if (SIREN_PL) for (const l of SIREN_PL) scene.add(l);
+let sirenNear = null, sirenNearD = 1e9;
+function sirenFx(c, act, fr, fb) {
+  const P = c.parts;
+  if (!act) { if (c.sirFx) c.sirFx.g.visible = false; return; }
+  if (!c.sirFx) {
+    const g = new THREE.Group(); P.g.add(g);
+    const mk2 = (col, size) => new THREE.MeshBasicMaterial({ color: col, map: SIREN_TEX, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const ground = (col, x) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), mk2(col)); m.position.set(x, 0.38, 0); m.renderOrder = 3; g.add(m); return m; };
+    const flare = (col, src) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: col, map: SIREN_TEX, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); sp.renderOrder = 6; P.ch.add(sp); sp.position.copy(src.position); sp.position.y += 0.05; return sp; };
+    c.sirFx = { g, gr: ground(0xff2a3a, -2.2), gb: ground(0x3a6aff, 2.2), fr: flare(0xff3a4a, P.red), fb: flare(0x4a7aff, P.blue) };
+  }
+  const F = c.sirFx, night = 0.35 + 0.65 * nightK; F.g.visible = true;
+  F.gr.material.opacity = fr * 0.55 * night; F.gb.material.opacity = fb * 0.55 * night;
+  F.fr.material.opacity = Math.min(1, fr * 1.1); F.fb.material.opacity = Math.min(1, fb * 1.1);
+  const s1 = 1.2 + fr * 2.4, s2 = 1.2 + fb * 2.4; F.fr.scale.set(s1, s1, 1); F.fb.scale.set(s2, s2, 1);
+  const d = Math.hypot(c.pos.x - camT.x, c.pos.y - camT.z); if (d < sirenNearD) { sirenNearD = d; sirenNear = c; }
+}
+function updateSirenLights() {   // 프레임마다 가장 가까운 경광등 하나에 진짜 빛 두 개를 붙인다
+  if (SIREN_PL) {
+    const c = sirenNearD < 80 ? sirenNear : null;
+    if (c && c.parts && c.parts.red && c.parts.red.getWorldPosition) {
+      const [fr, fb] = sirenFlash(gtime + (c.sirPh || 0)), k = 1.4 + 3.2 * nightK;
+      c.parts.red.getWorldPosition(SIREN_PL[0].position); c.parts.blue.getWorldPosition(SIREN_PL[1].position);
+      SIREN_PL[0].position.y += 0.6; SIREN_PL[1].position.y += 0.6;
+      SIREN_PL[0].intensity = fr * k; SIREN_PL[1].intensity = fb * k;
+    } else SIREN_PL[0].intensity = SIREN_PL[1].intensity = 0;
+  }
+  sirenNear = null; sirenNearD = 1e9;
 }
 function updateHazards() { const on = Math.floor(gtime * 2.2) % 2 === 0; HAZARD_M.color.setHex(on ? 0xffa31a : 0x3a2a10); for (const c of illegalCars) if (c.hazard && !c.parked) { for (const h of c.hazard) h.visible = false; c.hazard = null; } }
 function updateBarriers(dt) {
@@ -2239,6 +2285,46 @@ function updateJump(dt) {
   else player.onCarTop = null;
 }
 
+
+// ---- 총·주먹에 맞으면: 맞은 쪽으로 몸이 젖혀지고 휘청이며 밀려난다 (머리는 크게)
+function hitReact(p, vx, vz, head) {
+  const l = Math.hypot(vx, vz) || 1; p.hitT = 0.42; p.hitDx = vx / l; p.hitDz = vz / l; p.hitHead = !!head; p.hitSide = Math.random() < 0.5 ? -1 : 1;
+  puff('pow', p.pos.x, head ? 1.9 : 1.3, p.pos.y, 3, 2, 2, 0.22, 0.25);
+}
+function animHit(p, dt) {
+  if (!(p.hitT > 0)) return;
+  p.hitT -= dt; const k = Math.sin(clamp(p.hitT / 0.42, 0, 1) * Math.PI), m = p.mesh;
+  // 몸 방향 기준으로 맞은 방향을 앞뒤·좌우로 나눈다
+  const fx = Math.sin(p.h || 0), fz = Math.cos(p.h || 0), back = p.hitDx * fx + p.hitDz * fz, side = p.hitDx * fz - p.hitDz * fx;
+  m.inner.rotation.x = -back * 0.42 * k; m.inner.rotation.z = -side * 0.35 * k;
+  if (m.body) { m.body.rotation.x = -back * (p.hitHead ? 0.5 : 0.3) * k; m.body.rotation.y = p.hitSide * 0.35 * k; }
+  m.armL.rotation.x -= 0.9 * k; m.armR.rotation.x -= 0.6 * k; m.armL.rotation.z = 0.5 * k; m.armR.rotation.z = -0.4 * k;   // 팔이 들린다
+  if (m.legL) m.legL.rotation.x += -0.35 * k;   // 한 발 휘청
+  p.pos.x += p.hitDx * k * dt * 2.2; p.pos.y += p.hitDz * k * dt * 2.2;
+  if (p.hitT <= 0) { m.inner.rotation.x = m.inner.rotation.z = 0; if (m.body) m.body.rotation.x = m.body.rotation.y = 0; m.armL.rotation.z = m.armR.rotation.z = 0; }
+}
+// 머리 위 체력바 (공격받으면 5초 동안 보인다)
+function showHpBar(p) {
+  p.hpMax = p.hpMax || Math.max(30, p.hp + 1);
+  if (!p.hpBar) {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 10;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true })); sp.scale.set(1.3, 0.2, 1); sp.position.y = 2.75; sp.renderOrder = 9;
+    p.hpBar = { sp, cv };
+  }
+  if (!p.hpBar.sp.parent && p.mesh.g.add) p.mesh.g.add(p.hpBar.sp);
+  const g = p.hpBar.cv.getContext('2d'); if (g && g.fillRect) {
+    const k = clamp(p.hp / p.hpMax, 0, 1);
+    g.clearRect(0, 0, 64, 10); g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(0, 0, 64, 10);
+    g.fillStyle = k > 0.5 ? '#33d17a' : k > 0.25 ? '#ffd23f' : '#ff2a4a'; g.fillRect(2, 2, Math.round(60 * k), 6);
+    p.hpBar.sp.material.map.needsUpdate = true;
+  }
+  p.hpBarT = 5;
+}
+function updateHpBar(p, dt) {
+  if (!p.hpBar || !(p.hpBarT > 0)) return;
+  p.hpBarT -= dt; p.hpBar.sp.visible = p.hpBarT > 0 && p.state !== 'ko';
+  if (p.hpBarT <= 0 && p.hpBar.sp.parent) p.hpBar.sp.parent.remove(p.hpBar.sp);
+}
 // ---- 쓰러지는 모션: 무릎이 꺾이고 → 팔을 허우적대며 뒤로 넘어가고 → 바닥에 튕긴 뒤 → 팔다리가 늘어진다
 const FALL_LINES = ['으악!', '아야…', '윽!', '살려줘…', '아이고…', '컥!'];
 function startFall(m, st) { st.fallA = 0; st.fallRoll = rnd(-0.35, 0.35); st.fallLeg = rnd(0.2, 0.6); st.fallArm = rnd(0.9, 1.4); m.armL.rotation.z = m.armR.rotation.z = 0; }
@@ -2552,6 +2638,42 @@ function makeCarMesh(type, color) {
     P(1.5, 0.35, 0.05, E('#ffb02e', 1.4), 0, 2.85, 3.63, false);
     P(2.34, 0.25, 7.2, M('#f4f4f4'), 0, 1.2, 0, false); P(2.2, 0.15, 5.5, M('#f4f4f4'), 0, 3.06, 0);
     for (const sx of [-0.75, 0.75]) { P(0.4, 0.22, 0.05, HEAD, sx, 1.0, 3.62, false); P(0.4, 0.25, 0.05, tail, sx, 1.05, -3.62, false); }
+  } else if (type === 'pickup') {   // 픽업트럭: 높은 실내 + 뒤쪽 짐칸
+    const body = M(color);
+    parts.body = P(2.04, 0.85, 4.9, body, 0, 0.95, 0.0);
+    P(1.9, 0.72, 1.9, GLASS, 0, 1.75, 0.55); P(1.94, 0.12, 1.8, body, 0, 2.15, 0.5);
+    P(2.06, 0.5, 2.0, M(shade(color, -0.1)), 0, 1.6, -1.45, false); P(1.8, 0.06, 1.9, M('#2a2a33'), 0, 1.4, -1.45, false);   // 짐칸
+    P(2.06, 0.3, 4.9, M('#2a2a33'), 0, 0.62, 0, false); P(2.1, 0.18, 0.2, M('#9aa0a8'), 0, 0.72, 2.5, false);
+    for (const sx of [-0.68, 0.68]) { P(0.42, 0.22, 0.06, HEAD, sx, 1.08, 2.46, false); P(0.22, 0.42, 0.06, tail, sx * 1.4, 1.15, -2.46, false); }
+  } else if (type === 'dump') {   // 덤프트럭: 주황 운전실 + 철제 적재함
+    const cab = M('#e8781a');
+    parts.body = P(2.5, 2.2, 2.1, cab, 0, 1.8, 2.9);
+    P(2.3, 0.9, 0.06, GLASS, 0, 2.3, 3.96, false); P(2.54, 0.7, 1.2, GLASS, 0, 2.3, 3.0, false);
+    P(2.6, 1.6, 4.6, M('#8a8f99'), 0, 2.2, -0.95); P(2.4, 0.1, 4.4, M('#5d626b'), 0, 3.02, -0.95, false);
+    for (let k = 0; k < 4; k++) P(2.64, 1.4, 0.1, M('#6a6f78'), 0, 2.2, -2.9 + k * 1.3, false);   // 보강대
+    P(2.5, 0.4, 7.4, M('#2a2a33'), 0, 0.95, 0.2, false); P(2.6, 0.35, 0.3, M('#9aa0a8'), 0, 1.0, 4.0, false);
+    for (const sx of [-0.85, 0.85]) { P(0.45, 0.25, 0.05, HEAD, sx, 1.25, 3.97, false); P(0.45, 0.25, 0.05, tail, sx, 1.1, -3.28, false); }
+  } else if (type === 'sportbike') {   // 레이싱 바이크 + 라이더 (풀페이스 헬멧)
+    P(0.32, 0.36, 1.3, M('#1b1b22'), 0, 0.6, 0);
+    parts.body = P(0.5, 0.42, 0.9, M(color), 0, 0.88, 0.25);
+    P(0.46, 0.3, 0.4, M(color), 0, 1.02, 0.72); P(0.36, 0.2, 0.06, new THREE.MeshLambertMaterial({ color: 0x334455, transparent: true, opacity: 0.6 }), 0, 1.2, 0.92, false);
+    P(0.3, 0.1, 0.55, M('#1b1b22'), 0, 0.98, -0.35); P(0.3, 0.12, 0.4, M(color), 0, 1.0, -0.72, false);
+    P(0.7, 0.05, 0.05, M('#1b1b22'), 0, 1.15, 0.62, false); P(0.12, 0.1, 0.4, M('#b9bcc6'), 0.18, 0.5, -0.55, false);   // 핸들·배기구
+    P(0.2, 0.12, 0.06, HEAD, 0, 1.0, 0.94, false); P(0.18, 0.08, 0.05, tail, 0, 1.0, -0.93, false);
+    const rd = makePerson('#1b1b22', '#1b1b22', choice(SKINS), '#1b1210');
+    scene.remove(rd.g); rd.g.position.set(0, 0.12, -0.2); ch.add(rd.g);
+    rd.legL.rotation.x = rd.legR.rotation.x = -1.35; rd.armL.rotation.x = rd.armR.rotation.x = -1.35; rd.inner.rotation.x = 0.45;
+    mk(G3(0.64, 0.6, 0.66), M(color), 0, 2.3, 0, rd.body, false); mk(G3(0.5, 0.16, 0.06), M('#111'), 0, 2.26, 0.33, rd.body, false);   // 헬멧
+    parts.rider = rd;
+  } else if (type === 'foodtruck') {   // 푸드트럭: 옆 판매창 + 차양 + 간판
+    const body = M(color);
+    parts.body = P(2.1, 2.3, 5.2, body, 0, 1.6, 0);
+    P(1.95, 0.85, 0.06, GLASS, 0, 2.1, 2.61, false);
+    P(0.06, 0.9, 2.4, M('#2a2a33'), 1.06, 1.85, -0.6, false); P(0.06, 0.1, 2.6, M('#f4f4f4'), 1.07, 1.35, -0.6, false);   // 판매창
+    const aw = P(0.8, 0.06, 2.6, M('#ff3ea5'), 1.45, 2.45, -0.6, false); aw.rotation.z = -0.3;   // 차양
+    P(2.12, 0.45, 3.4, E('#ffd23f', 0.4), 0, 2.95, -0.6, false);   // 지붕 간판
+    P(2.12, 0.3, 5.2, M(shade(color, -0.25)), 0, 0.62, 0, false);
+    for (const sx of [-0.7, 0.7]) { P(0.4, 0.22, 0.06, HEAD, sx, 0.95, 2.61, false); P(0.3, 0.35, 0.06, tail, sx, 1.1, -2.61, false); }
   } else if (type === 'cargo') {   // 택배 탑차 (흰 짐칸 + 색 줄)
     const cab = M('#f6f6f8');
     parts.body = P(1.95, 1.9, 1.5, cab, 0, 1.35, 1.9);
@@ -2666,7 +2788,7 @@ function makeCarMesh(type, color) {
   // 운전석 문 (앞쪽 경첩, 차체와 함께 서스펜션을 따라 움직임). [경첩x, 경첩z, 길이, 높이중심, 높이, 반폭, 좌석x, 좌석z]
   const DOOR = { bus: [-1.26, 5.15, 1.15, 1.6, 2.6, 1.25, 0.7, 4.3], porter: [0.95, 2.62, 1.3, 1.3, 1.4, 0.95, 0.45, 1.9], firetruck: [1.26, 4.35, 1.2, 1.7, 1.8, 1.25, 0.6, 3.2],
     hatch: [0.88, 0.75, 1.1, 0.78, 0.6, 0.88, 0.4, 0.0], suv: [1.05, 1.05, 1.4, 1.0, 0.8, 1.05, 0.45, 0.1], van: [1.0, 1.95, 1.0, 1.3, 1.4, 1.0, 0.45, 1.2], ambulance: [1.0, 1.95, 1.0, 1.3, 1.4, 1.0, 0.45, 1.2],
-    scooter: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.15], bike: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.1],
+    scooter: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.15], sportbike: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.2], pickup: [1.02, 1.5, 1.3, 1.25, 0.9, 1.02, 0.45, 0.5], dump: [1.26, 3.95, 1.1, 1.8, 1.8, 1.25, 0.6, 2.9], foodtruck: [1.05, 2.0, 1.0, 1.4, 1.5, 1.05, 0.45, 1.3], bike: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.1],
     compact: [0.82, 0.7, 1.05, 0.75, 0.6, 0.82, 0.38, -0.05], minibus: [-1.16, 3.55, 1.0, 1.5, 2.4, 1.15, 0.6, 2.9], cargo: [0.95, 2.62, 1.3, 1.3, 1.4, 0.95, 0.45, 1.9],
     boat: [1.1, 0.6, 1.0, 1.0, 0.4, 1.1, 0.4, -0.2], policebike: [0.3, 0.3, 0.3, 0.6, 0.1, 0.3, 0, -0.15],
     armored: [1.25, 2.7, 1.1, 1.5, 1.5, 1.25, 0.5, 1.9], armytruck: [1.2, 3.3, 1.1, 1.5, 1.4, 1.2, 0.5, 2.5], tank: [1.55, 1.0, 1.0, 1.0, 0.4, 1.55, 0, 0] };
@@ -2675,9 +2797,9 @@ function makeCarMesh(type, color) {
   {
     const dpiv = new THREE.Group(); dpiv.position.set(dd[0] - dside * 0.06, 0, dd[1]); dpiv.visible = false; ch.add(dpiv);
     const dmat = type === 'police' || type === 'ambulance' || type === 'cargo' ? M('#f6f6f8') : type === 'porter' ? M('#2b5fd9') : type === 'firetruck' ? M('#d6271f') : type === 'minibus' ? M('#33a852') : M(color);
-    if (!['scooter', 'bike', 'boat', 'policebike', 'tank'].includes(type)) mk(G3(0.08, dd[4], dd[2]), dmat, dside * 0.05, dd[3], -dd[2] / 2, dpiv, false);
+    if (!['scooter', 'sportbike', 'bike', 'boat', 'policebike', 'tank'].includes(type)) mk(G3(0.08, dd[4], dd[2]), dmat, dside * 0.05, dd[3], -dd[2] / 2, dpiv, false);
     if (type === 'bus' || type === 'minibus') mk(G3(0.06, 1.5, dd[2] * 0.8), GLASS, dside * 0.06, dd[3] + 0.3, -dd[2] / 2, dpiv, false);
-    else if (!['porter', 'firetruck', 'scooter', 'bike', 'boat', 'convertible', 'cargo', 'minibus', 'van', 'ambulance', 'policebike', 'tank', 'armored', 'armytruck'].includes(type)) mk(G3(0.06, 0.5, dd[2] * 0.8), GLASS, dside * 0.05, dd[3] + dd[4] / 2 + 0.27, -dd[2] / 2 - 0.05, dpiv, false);
+    else if (!['porter', 'firetruck', 'scooter', 'sportbike', 'pickup', 'dump', 'foodtruck', 'bike', 'boat', 'convertible', 'cargo', 'minibus', 'van', 'ambulance', 'policebike', 'tank', 'armored', 'armytruck'].includes(type)) mk(G3(0.06, 0.5, dd[2] * 0.8), GLASS, dside * 0.05, dd[3] + dd[4] / 2 + 0.27, -dd[2] / 2 - 0.05, dpiv, false);
     parts.door = { piv: dpiv, side: dside, amt: 0, stand: [dside * (dd[5] + 0.9), dd[1] - dd[2] * 0.55], seat: [dd[6], dd[7]] };
   }
   if (!sp.boat) { const fzMax = Math.max(...sp.wheels.map(w => w[1])) + sp.wr + (sp.small ? 0.2 : 0.7); const bm = new THREE.Mesh(beamGeoN, beamMat); bm.position.set(0, 0.08, fzMax); if (sp.small) bm.scale.set(0.45, 1, 0.7); bm.renderOrder = 2; g.add(bm); parts.beam = bm; }
@@ -2725,7 +2847,11 @@ const SUSP = {   // k: 스프링 세기, d: 감쇠, pitch/roll: 가감속·코�
   suv:    { k: 80, d: 9, pitch: 0.004, roll: 0.0065, travel: 0.28 },
   van:    { k: 75, d: 8, pitch: 0.0045, roll: 0.007, travel: 0.25 },
   ambulance: { k: 75, d: 8, pitch: 0.0045, roll: 0.007, travel: 0.25 },
-  scooter: { k: 160, d: 14, pitch: 0.006, roll: -0.02, travel: 0.12 },   // 오토바이는 코너 안쪽으로 눕는다
+  scooter: { k: 160, d: 14, pitch: 0.006, roll: -0.02, travel: 0.12 },
+  sportbike: { k: 170, d: 15, pitch: 0.006, roll: -0.024, travel: 0.12 },
+  pickup: { k: 80, d: 9, pitch: 0.0042, roll: 0.0062, travel: 0.28 },
+  dump: { k: 48, d: 7, pitch: 0.0033, roll: 0.008, travel: 0.26 },
+  foodtruck: { k: 72, d: 8, pitch: 0.0046, roll: 0.0072, travel: 0.25 },   // 오토바이는 코너 안쪽으로 눕는다
   bike:    { k: 170, d: 14, pitch: 0.004, roll: -0.024, travel: 0.1 },
   compact: { k: 100, d: 9.5, pitch: 0.005, roll: 0.007, travel: 0.2 },
   ev:      { k: 115, d: 12, pitch: 0.0035, roll: 0.0042, travel: 0.18 },
@@ -3081,7 +3207,7 @@ function spawnPed(p) {
     ped = { mesh: makePerson(choice(SHIRTS), choice(PANTS), choice(SKINS), choice(HAIRS), choice(SCARVES)), pos: new V2(), vel: new V2(), h: 0, phase: rnd(0, 6) };
     peds.push(ped);
   }
-  { const m = ped.mesh; m.inner.rotation.set(0, 0, 0); m.inner.position.y = 0; m.armL.rotation.z = m.armR.rotation.z = 0; if (m.body) m.body.rotation.set(0, 0, 0); if (m.shinL) m.shinL.rotation.x = m.shinR.rotation.x = 0; ped.fallA = null; }
+  { const m = ped.mesh; m.inner.rotation.set(0, 0, 0); m.inner.position.y = 0; m.armL.rotation.z = m.armR.rotation.z = 0; if (m.body) m.body.rotation.set(0, 0, 0); if (m.shinL) m.shinL.rotation.x = m.shinR.rotation.x = 0; ped.fallA = null; ped.hpMax = null; ped.hitT = 0; if (ped.hpBar && ped.hpBar.sp.parent) ped.hpBar.sp.parent.remove(ped.hpBar.sp); }
   Object.assign(ped, { i, j, k: s.k, dir: Math.random() < 0.5 ? 1 : -1, state: 'walk', hp: 30, t: 0, fly: 0, vy: 0, y: 0, speed: rnd(1.3, 2.0) });
   ped.pos.set(s.x, s.z); ped.vel.set(0, 0);
   resetPose(ped); ped.mesh.armL.rotation.z = ped.mesh.armR.rotation.z = 0; ped.mesh.g.visible = true;
@@ -3290,14 +3416,14 @@ function spawnTraffic(c) {
   const [a, b] = randomSegmentNear(player.pos.x, player.pos.y, c ? 100 : 0, c ? 180 : 260);
   if (!c) {
     const r = Math.random();
-    const MIX = [['taxi', 13], ['bus', 6], ['minibus', 4], ['porter', 5], ['cargo', 4], ['sport', 4], ['convertible', 3], ['suv', 9], ['hatch', 6], ['compact', 7], ['ev', 7], ['van', 6], ['scooter', 9], ['ambulance', 2], ['sedan', 19]];
+    const MIX = [['taxi', 13], ['bus', 6], ['minibus', 4], ['porter', 5], ['cargo', 4], ['sport', 4], ['convertible', 3], ['suv', 9], ['hatch', 6], ['compact', 7], ['ev', 7], ['van', 6], ['scooter', 9], ['ambulance', 2], ['sedan', 17], ['pickup', 5], ['dump', 3], ['sportbike', 4], ['foodtruck', 2]];
     let rr = r * MIX.reduce((a, m) => a + m[1], 0), type = 'sedan'; for (const [t, w] of MIX) { if (rr < w) { type = t; break; } rr -= w; }
     const col = type === 'taxi' ? '#ff8a1e' : type === 'bus' ? (Math.random() < 0.5 ? '#2b5fd9' : '#33a852') : type === 'hatch' || type === 'compact' ? choice(['#ffd23f', '#ff8ac0', '#9ff3ff', '#f4f4f4', '#7dff9b', '#ff8a1e']) : type === 'ev' ? choice(['#dfe6ec', '#2b3d4f', '#9fb3c8', '#f4f4f4', '#6b8f7a']) : type === 'convertible' ? choice(['#c0392b', '#ffd23f', '#1b1b22', '#2de2e6']) : type === 'cargo' ? choice(['#2b5fd9', '#e84a5f', '#33a852', '#ff8a1e']) : choice(CITY_CARS);
     c = createCar(type, col, 0, 0, 0);
   }
   c.sirenOn = c.type === 'ambulance' && Math.random() < 0.6;
   c.driver = 'npc'; c.health = c.big ? 180 : c.type === 'scooter' ? 60 : 100;
-  c.cruise = c.type === 'bus' || c.type === 'minibus' ? rnd(7.5, 9.5) : c.type === 'scooter' ? rnd(10, 13) : c.sirenOn ? rnd(15, 18) : rnd(9, 12.5);
+  c.cruise = c.type === 'bus' || c.type === 'minibus' || c.type === 'dump' ? rnd(7.5, 9.5) : c.type === 'scooter' ? rnd(10, 13) : c.type === 'sportbike' ? rnd(12, 15) : c.sirenOn ? rnd(15, 18) : rnd(9, 12.5);
   placeOnSegment(c, a, b, rnd(8, B - 16));
   return c;
 }
@@ -3363,10 +3489,26 @@ function puff(kind, x, y, z, n = 1, spread = 1, up = 2, size = 0.6, life = 0.8) 
 const bulletGeo = box(0.25, 0.25, 1.2);
 const bulletMat = E('#ffd23f', 1.5);
 const taserMat = E('#9ff3ff', 2);
-function fireBullet(x, z, ang, owner, dmg = 34, life = 0.6, speed = 95, pierce = 0, kind = 'bullet') {
-  const m = new THREE.Mesh(bulletGeo, kind === 'taser' ? taserMat : bulletMat); m.position.set(x, 1.5, z); m.rotation.y = ang; scene.add(m);
-  bullets.push({ m, x, z, vx: Math.sin(ang) * speed, vz: Math.cos(ang) * speed, life, owner, dmg, pierce, kind, hit: new Set() });
+const TRACER_G = box(1, 1, 1), TRACER_M = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+function fireBullet(x, z, ang, owner, dmg = 34, life = 0.6, speed = 95, pierce = 0, kind = 'bullet', y0 = 1.5, pitch = 0) {
+  if (kind !== 'taser') { speed *= 1.7; life /= 1.7; }   // 실제처럼 빠르게 (사거리는 같다)
+  const taser = kind === 'taser', m = new THREE.Mesh(taser ? bulletGeo : TRACER_G, taser ? taserMat : TRACER_M);
+  m.rotation.order = 'YXZ'; m.rotation.set(-pitch, ang, 0); m.position.set(x, y0, z);
+  if (!taser) { const w = camMode === 2 ? 0.03 : 0.11; m.scale.set(w, w, Math.min(3.2, speed * 0.018)); }
+  m.renderOrder = 7; scene.add(m);
+  const cp = Math.cos(pitch);
+  bullets.push({ m, x, z, y: y0, vx: Math.sin(ang) * speed * cp, vz: Math.cos(ang) * speed * cp, vy: Math.sin(pitch) * speed, life, owner, dmg, pierce, kind, hit: new Set() });
 }
+// 탄흔: 벽·바닥에 작은 구멍 (오래된 것부터 재활용)
+const HOLE_M = new THREE.MeshBasicMaterial({ color: 0x15151a, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), HOLE_G = new THREE.PlaneGeometry(0.14, 0.14), holes = [];
+function bulletHole(x, y, z, nx, nz, ground) {
+  let h; if (holes.length >= 48) h = holes.shift(); else { h = new THREE.Mesh(HOLE_G, HOLE_M); h.renderOrder = 2; scene.add(h); }
+  holes.push(h); h.position.set(x + nx * 0.02, y, z + nz * 0.02); h.rotation.set(ground ? -Math.PI / 2 : 0, ground ? 0 : Math.atan2(nx, nz), Math.random() * 3);
+}
+// 총구 불꽃: 순간적인 빛 + 번쩍
+const MUZZLE_L = LOW_GPU ? null : new THREE.PointLight(0xffb060, 0, 9, 1.5); if (MUZZLE_L) scene.add(MUZZLE_L);
+let muzzleT = 0;
+function muzzleFlash(x, y, z) { if (MUZZLE_L) { MUZZLE_L.position.set(x, y, z); MUZZLE_L.intensity = 3.2; } muzzleT = 0.06; puff('spark', x, y, z, 2, 0.6, 0.6, 0.22, 0.08); }
 for (let k = 0; k < 6; k++) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
   const l = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe9a8 })); l.visible = false; l.frustumCulled = false; scene.add(l);
@@ -3817,54 +3959,54 @@ const mm = $('minimap'), mg = mm.getContext('2d');
 // ============ Missions ============
 const S = LAYOUT.specials;
 const MISSIONS = [
-  { title: '첫 심부름', reward: 500000, steps: [
+  { title: '첫 심부름', reward: 50000, steps: [
     { type: 'talk', lines: ['황 사장: 준호야, 오랜만이다. 국밥 한 그릇 먹고 일 좀 하자.', '황 사장: 북쪽 주차장에 분홍 차가 있어. 그걸 카센터로 갖다줘.'] },
     { type: 'getcar', text: '주차장의 분홍 차를 훔쳐라' },
     { type: 'goto', loc: 'garage', needCar: true, text: '분홍 차를 카센터로 몰고 가라' },
-  ], done: '황 사장: 흠집 하나 없네. 수고했다. 이 권총도 챙겨 둬, 요즘 밤길이 험하다.', gives: 'pistol' },
-  { title: '치킨 배달', reward: 800000, steps: [
+  ], done: '황 사장: 흠집 하나 없네. 수고했다. 용돈 오만 원이랑… 이 방망이 챙겨 둬, 요즘 밤길이 험하다.', gives: 'bat' },
+  { title: '치킨 배달', reward: 80000, steps: [
     { type: 'talk', lines: ['황 사장: 단골들이 치킨을 시켰는데 배달 기사가 잠수를 탔어.', '황 사장: 90초 안에 치킨 세 상자를 전부 챙겨 와!'] },
     { type: 'collect', count: 3, time: 90, text: '치킨 상자를 모두 주워라' },
-  ], done: '황 사장: 아직 따끈하네. 역시 빠르다. 이 방망이 가져가, 가게 지키던 거다.', gives: 'bat' },
-  { title: '꼬리 자르기', reward: 1200000, steps: [
+  ], done: '황 사장: 아직 따끈하네. 역시 빠르다. 가게 지키던 권총이랑, 손님이 두고 간 골프채도 가져가.', gives: ['pistol', 'golf'] },
+  { title: '꼬리 자르기', reward: 120000, steps: [
     { type: 'talk', lines: ['황 사장: 요즘 경찰이 가게 앞을 자꾸 기웃거려.', '황 사장: 네가 소란을 피워서 놈들을 멀리 끌고 가 줘.'] },
     { type: 'wanted', level: 2, text: '소란을 피워 수배 ★★을 받아라' },
     { type: 'evade', text: '경찰을 완전히 따돌려라' },
-  ], done: '황 사장: 조용해졌다. 고맙다, 준호야. 이 전기충격기는 비상용이다.', gives: 'taser' },
-  { title: '여의도 은행', reward: 5000000, steps: [
+  ], done: '황 사장: 조용해졌다. 고맙다, 준호야. 전기충격기는 비상용이고, 이 칼은 호신용이다.', gives: ['taser', 'knife'] },
+  { title: '여의도 은행', reward: 400000, steps: [
     { type: 'talk', lines: ['황 사장: 마지막 한 탕이다. 한강 옆 여의도 은행 금고.', '황 사장: 금고가 열릴 때까지 버티고, 경찰 따돌린 다음 오피스텔으로 와.'] },
     { type: 'goto', loc: 'bank', text: '여의도 은행으로 가라' },
     { type: 'hold', loc: 'bank', time: 7, text: '금고가 열릴 때까지 마커 안에서 버텨라' },
     { type: 'clean', loc: 'safehouse', text: '경찰을 따돌리고 오피스텔으로 가라' },
-  ], done: '황 사장: 이제 서울 밤거리는 우리 거다. 금고 옆에 있던 산탄총도 네 거다.', gives: 'shotgun' },
-  { title: '응급 수송', reward: 1500000, pkg: '약품 상자', steps: [
+  ], done: '황 사장: 이제 서울 밤거리는 우리 거다. 금고 옆에 있던 산탄총이랑 리볼버도 네 거다.', gives: ['shotgun', 'revolver'] },
+  { title: '응급 수송', reward: 150000, pkg: '약품 상자', steps: [
     { type: 'talk', lines: ['황 사장: 병원 원장이 내 오랜 친구야. 약품 상자가 도시에 흩어졌대.', '황 사장: 2분 안에 네 상자 모아서 병원으로 갖다줘.'] },
     { type: 'collect', count: 4, time: 120, text: '흩어진 약품 상자를 모두 주워라' },
     { type: 'goto', loc: 'hospital', text: '병원으로 약품을 갖다줘라' },
   ], done: '원장: 덕분에 환자들이 살았어요. 이건 경비원이 쓰던 기관단총인데… 조심히 쓰세요.', gives: 'smg' },
-  { title: '119 지원', reward: 1800000, pkg: '호스 릴', steps: [
+  { title: '119 지원', reward: 180000, pkg: '호스 릴', steps: [
     { type: 'talk', lines: ['황 사장: 소방서에서 일손이 모자라대. 장비 나르는 것 좀 도와줘.', '황 사장: 먼저 소방서에 들러.'] },
     { type: 'goto', loc: 'firestation', text: '119 소방서로 가라' },
     { type: 'collect', count: 3, time: 100, text: '도시에 놓고 온 호스 릴을 모두 회수하라' },
     { type: 'hold', loc: 'firestation', time: 5, text: '소방서 앞에서 장비를 내려놓아라' },
   ], done: '소방대장: 고맙네. 압수품 창고에 있던 화염병이야. 불 조심하고!', gives: 'molotov' },
-  { title: '미끼', reward: 2500000, steps: [
+  { title: '미끼', reward: 250000, steps: [
     { type: 'talk', lines: ['황 사장: 경쟁 조직이 경찰을 시켜 우리 가게를 털려고 해.', '황 사장: 수배 ★★★까지 소란을 피워 경찰을 다 끌고 갔다가 따돌려.'] },
     { type: 'wanted', level: 3, text: '소란을 피워 수배 ★★★을 받아라' },
     { type: 'evade', text: '경찰을 완전히 따돌려라' },
   ], done: '황 사장: 대단하다. 이 수류탄 몇 개 챙겨 둬.', gives: 'grenade' },
-  { title: '경찰서 잠입', reward: 3500000, steps: [
+  { title: '경찰서 잠입', reward: 350000, steps: [
     { type: 'talk', lines: ['황 사장: 경찰서 증거물 보관함에 우리 장부가 있어.', '황 사장: 경찰서 앞에서 기회를 노리다가 빼내고, 오피스텔으로 튀어.'] },
     { type: 'goto', loc: 'police', text: '경찰서 앞으로 가라' },
     { type: 'hold', loc: 'police', time: 8, text: '장부를 빼낼 때까지 마커 안에서 버텨라' },
     { type: 'clean', loc: 'safehouse', text: '경찰을 따돌리고 오피스텔으로 가라' },
   ], done: '황 사장: 장부 찾았다! 증거물 상자에 소총도 있었다며? 네가 가져.', gives: 'rifle' },
-  { title: '한강 추격', reward: 4500000, steps: [
+  { title: '한강 추격', reward: 450000, steps: [
     { type: 'talk', lines: ['황 사장: 수배 ★★★★… 헬기까지 뜰 거다. 각오해.', '황 사장: 버텨서 따돌리면 크게 쏜다.'] },
     { type: 'wanted', level: 4, text: '수배 ★★★★까지 버텨라' },
     { type: 'evade', text: '헬기와 경찰을 모두 따돌려라' },
-  ], done: '황 사장: 살아 돌아왔구나. 저격총이다, 멀리서 지켜 줄 때 써.', gives: 'sniper' },
-  { title: '마지막 금고', reward: 10000000, steps: [
+  ], done: '황 사장: 살아 돌아왔구나. 저격총이랑 경기관총이다. 멀리서, 또 가까이서 지켜 줘.', gives: ['sniper', 'lmg'] },
+  { title: '마지막 금고', reward: 1000000, steps: [
     { type: 'talk', lines: ['황 사장: 진짜 마지막이다. 여의도 은행 지하 금고.', '황 사장: 오래 버텨야 한다. 끝나면 오피스텔에서 보자.'] },
     { type: 'goto', loc: 'bank', text: '여의도 은행으로 가라' },
     { type: 'hold', loc: 'bank', time: 14, text: '지하 금고가 열릴 때까지 버텨라' },
@@ -3904,7 +4046,7 @@ function advance() {
     money += m.reward; sfx('win');
     banner('임무 완료', `${m.title}  +₩${m.reward.toLocaleString('ko-KR')}`, 'var(--dusk-3)', 3.5);
     if (m.done) say(m.done);
-    if (m.gives) setTimeout(() => giveWeapon(m.gives), 1200);
+    if (m.gives) [].concat(m.gives).forEach((g, k) => setTimeout(() => giveWeapon(g), 1200 + k * 2600));
     if (mission.car) { mission.car.key = null; mission.car = null; }
     mission.active = false; mission.idx++; saveGame(); announceUnlocks(mission.idx);
     if (mission.idx >= MISSIONS.length) setTimeout(() => say('모든 임무를 끝냈다. 이제 서울을 마음껏 달려라.'), 3500);
@@ -4980,11 +5122,19 @@ const WEAPONS = [
   { id: 'molotov', name: '화염병', kind: 'throw', cd: 0.8, start: 5, max: 15 },
   { id: 'rocket', name: '로켓 발사기', kind: 'rocket', cd: 1.4, start: 4, max: 10 },
   { id: 'extinguisher', name: '소화기', kind: 'spray', cd: 0.05, start: 100, max: 100 },
+  { id: 'knife', name: '칼', melee: true, dmg: 24, range: 2.0, cd: 0.26, force: 4 },
+  { id: 'golf', name: '골프채', melee: true, dmg: 32, range: 3.0, cd: 0.55, force: 9 },
+  { id: 'revolver', name: '리볼버', dmg: 62, cd: 0.5, spread: 0.018, pellets: 1, life: 0.75, speed: 115, start: 18, max: 72 },
+  { id: 'lmg', name: '경기관총', dmg: 24, cd: 0.075, spread: 0.075, pellets: 1, life: 0.75, speed: 120, start: 100, max: 400 },
 ];
 WEAPONS.splice(2, 0, WEAPONS.splice(5, 1)[0]);   // 순서: 주먹, 방망이, 전기충격기, 권총, 기관단총, 산탄총, 소총, 저격총, 수류탄, 화염병, 로켓, 소화기
-const W_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
-const W_KEYLABEL = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
+const W_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Semicolon', 'Quote'];
+const W_KEYLABEL = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '[', ']', ';', "'"];
 const W_ICON = {
+  knife: '<path d="M1 9h6v2H1z"/><path d="M7 8l8-3-1 3-7 2z"/>',
+  golf: '<path d="M3 1h1.5l6 11H9z"/><path d="M8 12h5v2H7z"/>',
+  revolver: '<path d="M2 5h10v2H6v1H4v4H1l1-4z"/><path d="M6 7h3v3H6z"/><path d="M12 5h3v1.5h-3z"/>',
+  lmg: '<path d="M0 6h16v2H10v1l-1 2H7l1-2V8H4l-1 3H1l1-3H0z"/><path d="M6 8h4v4H6z"/><path d="M12 8h1v3h-1z"/>',
   taser: '<path d="M2 6h10v4H8l-1 3H4l1-3H2z"/><path d="M12 6.5h3v1h-3zM12 8.5h3v1h-3z"/><path d="M9 1l-2 3h2l-1 2" stroke="currentColor" fill="none"/>',
   rifle: '<path d="M0 6h16v2H9v1l-1 2H6l1-2V8H4l-1 3H1l1-3H0z"/><path d="M7 8h2v5H7z"/>',
   sniper: '<path d="M0 7h16v1.5H6l-2 4H2l1.5-4H0z"/><path d="M6 4h5v2H6z"/>',
@@ -5016,7 +5166,7 @@ function giveWeapon(id, quiet) {
   if (!w.owned) {
     w.owned = true; if (!w.melee) w.ammo = w.start;
     weaponIdx = i; showWeaponMesh();
-    if (!quiet) { banner(w.name + ' 획득', 'TAB으로 무기를 바꿀 수 있다 · ' + (i + 1) + '번 키', 'var(--cash)', 2.6); sfx('win'); }
+    if (!quiet) { banner(w.name + ' 획득', 'TAB으로 무기를 바꿀 수 있다 · ' + (W_KEYLABEL[i] || '') + ' 키', 'var(--cash)', 2.6); sfx('win'); }
   } else if (!w.melee) { w.ammo = Math.min(w.max, w.ammo + Math.ceil(w.start / 2)); weapFlashT = -0.8; }
   saveGame();
 }
@@ -5110,6 +5260,21 @@ function buildGunModel(id, mat) {
       B(0.05, 0.08, 0.05, '#e8e1d4', 0, 0.19, -0.04); { const fl = new THREE.Mesh(box(0.06, 0.1, 0.06), new THREE.MeshBasicMaterial({ color: 0xff8c42 })); fl.position.set(0, 0.26, -0.04); g.add(fl); } break;
     case 'bat':
       C(0.03, 0.065, 1.0, TAN, 0, 0.0, -0.42, 10); C(0.036, 0.036, 0.04, '#5a4430', 0, 0, 0.1, 10); break;
+    case 'knife':
+      B(0.03, 0.05, 0.13, '#1b1b22', 0, 0, 0.02); B(0.06, 0.02, 0.02, '#888', 0, 0, -0.05); B(0.008, 0.045, 0.24, '#d9dde2', 0, 0.01, -0.18); B(0.006, 0.02, 0.06, '#d9dde2', 0, 0.028, -0.32); break;
+    case 'golf':
+      C(0.014, 0.012, 1.0, '#b9bcc6', 0, 0, -0.45, 8); C(0.022, 0.022, 0.24, '#1b1b22', 0, 0, 0.08, 8); B(0.05, 0.1, 0.11, '#9aa0a8', 0, -0.04, -0.98); break;
+    case 'revolver':
+      C(0.02, 0.02, 0.26, STEEL, 0, 0.07, -0.26); B(0.055, 0.03, 0.26, '#202127', 0, 0.095, -0.25); C(0.045, 0.045, 0.09, '#2c2d33', 0, 0.05, -0.06, 6);   // 총열·실린더
+      B(0.05, 0.05, 0.12, '#202127', 0, 0.06, 0.03); B(0.02, 0.03, 0.04, DARK, 0, 0.1, 0.07); grip(WOOD, 0.08); guard(-0.02);
+      mag = C(0.045, 0.045, 0.09, '#2c2d33', 0, 0.05, -0.06, 6); mag.visible = false; break;   // 재장전 때 보이는 탄약 묶음
+    case 'lmg':
+      B(0.1, 0.14, 0.62, '#2a2d26', 0, 0.04, -0.14); C(0.026, 0.026, 0.44, STEEL, 0, 0.06, -0.66); C(0.04, 0.04, 0.3, '#1b1d18', 0, 0.06, -0.6, 8);   // 몸통·총열·방열 덮개
+      for (let k = 0; k < 6; k++) B(0.11, 0.02, 0.03, '#222', 0, 0.12, -0.3 - k * 0.06);
+      B(0.012, 0.2, 0.012, DARK, -0.05, -0.08, -0.72); B(0.012, 0.2, 0.012, DARK, 0.05, -0.08, -0.72);   // 양각대
+      B(0.06, 0.06, 0.14, DARK, 0, 0.15, -0.02); grip('#2a2d26'); guard();
+      mag = B(0.16, 0.16, 0.16, '#3f4a30', 0.09, -0.06, -0.16);   // 탄통
+      B(0.08, 0.15, 0.34, '#2a2d26', 0, 0.0, 0.32); break;
     case 'extinguisher':
       C(0.1, 0.1, 0.48, '#d63a2f', 0, -0.12, -0.1, 12); B(0.04, 0.06, 0.12, DARK, 0, 0.0, -0.36); C(0.015, 0.015, 0.22, DARK, 0, 0.04, -0.46);
       B(0.08, 0.03, 0.1, '#888', 0, 0.02, 0.02); break;
@@ -5117,7 +5282,7 @@ function buildGunModel(id, mat) {
   return { g, mag };
 }
 const heldMeshes = {};
-for (const id of ['bat', 'pistol', 'smg', 'shotgun', 'taser', 'rifle', 'sniper', 'grenade', 'molotov', 'rocket', 'extinguisher']) {
+for (const id of ['bat', 'pistol', 'smg', 'shotgun', 'taser', 'rifle', 'sniper', 'grenade', 'molotov', 'rocket', 'extinguisher', 'knife', 'golf', 'revolver', 'lmg']) {
   const { g } = buildGunModel(id, (c) => M(c));
   g.rotation.set(Math.PI / 2, Math.PI, 0); g.position.set(0, -0.44, 0.05);   // 총열이 팔 끝 방향(-y), 손잡이가 아래로
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -5130,7 +5295,7 @@ const wheelEl = $('wheel'), ringEl = $('ring');
 let wheelOpen = false, wheelHi = 2, wheelOpenedAt = 0, wheelHeld = false;
 const slotEls = WEAPONS.map((w, i) => {
   const b = document.createElement('button');
-  b.type = 'button'; b.className = 'slot'; b.dataset.i = i;
+  b.type = 'button'; b.className = 'slot'; b.dataset.i = i; if (WEAPONS.length > 12) b.style.width = (200 / WEAPONS.length) + '%';
   const a = -Math.PI / 2 + i * TAU / WEAPONS.length;
   b.style.left = `calc(50% + ${Math.cos(a) * 39}%)`; b.style.top = `calc(50% + ${Math.sin(a) * 39}%)`;
   b.innerHTML = svgIcon(w.id) + `<small>${W_KEYLABEL[i]}</small>`;
@@ -5185,9 +5350,9 @@ function wheelKey(e) {   // 휠이 열려 있을 때의 키 처리. true면 게�
 
 
 // ---- 탄창·재장전·탄피 (총을 쏘면 탄피가 튀고, 탄창이 비면 빈 탄창을 떨어뜨리고 갈아 끼운다)
-const MAG = { pistol: 12, smg: 30, rifle: 30, sniper: 5, shotgun: 6 };
-const RELOAD = { pistol: 1.1, smg: 1.6, rifle: 1.8, sniper: 2.2, shotgun: 2.1 };
-const TWO_HAND = new Set(['smg', 'rifle', 'sniper', 'shotgun', 'rocket', 'extinguisher']);
+const MAG = { pistol: 12, smg: 30, rifle: 30, sniper: 5, shotgun: 6, revolver: 6, lmg: 100 };
+const RELOAD = { pistol: 1.4, smg: 1.9, rifle: 2.1, sniper: 2.5, shotgun: 2.1, revolver: 2.2, lmg: 3.4 };
+const TWO_HAND = new Set(['smg', 'rifle', 'sniper', 'shotgun', 'rocket', 'extinguisher', 'lmg']);
 const gunBits = [];
 const CASING_G = box(0.05, 0.05, 0.13), SHELL_G = box(0.08, 0.08, 0.2), MAG_G = box(0.1, 0.28, 0.16);
 function handPos(ang, fwd = 0.75, side = 0.43, y = 1.35) {   // 오른손 앞 총 위치 (월드)
@@ -5199,8 +5364,20 @@ function addBit(geo, mat, p, v, life, spin) {
   const m = new THREE.Mesh(geo, mat); m.position.set(p[0], p[1], p[2]); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); m.castShadow = false; scene.add(m);
   gunBits.push({ m, vx: v[0], vy: v[1], vz: v[2], life, spin, rest: false });
 }
+const _vmP = new THREE.Vector3(), _vmR = new THREE.Vector3(), _vmU = new THREE.Vector3(), _vmF = new THREE.Vector3();
+function viewPoint(x, y, z) { camera.updateMatrixWorld(); _vmP.set(x, y, z); camera.localToWorld(_vmP); return [_vmP.x, _vmP.y, _vmP.z]; }
+function camAxes() { const e = camera.matrixWorld.elements; _vmR.set(e[0], e[1], e[2]); _vmU.set(e[4], e[5], e[6]); _vmF.set(-e[8], -e[9], -e[10]); }
+const fpsGun = () => camMode === 2 && onFoot() && !player.inCar && !player.seat && !!camera.localToWorld;
 function ejectCasing(ang, shell) {
   if (player.inCar) return;
+  if (fpsGun()) {   // 1인칭: 총 옆 배출구에서 오른쪽 위로 튀어 화면을 가로질러 떨어진다
+    const p = viewPoint(0.2, -0.13, -0.5); camAxes();
+    const v = [0, 0, 0], kr = rnd(1.6, 2.4), ku = rnd(1.4, 2.2), kf = rnd(-0.2, 0.3);
+    for (let i = 0; i < 3; i++) v[i] = [_vmR.x, _vmR.y, _vmR.z][i] * kr + [_vmU.x, _vmU.y, _vmU.z][i] * ku + [_vmF.x, _vmF.y, _vmF.z][i] * kf;
+    addBit(shell ? SHELL_G : CASING_G, shell ? M('#c0392b') : E('#d4a64a', 0.35), p, v, 7, 18);
+    if (Math.random() < 0.7) setTimeout(() => AC && sfxAt('casing', p[0], p[2], 0.6, 25), 380 + Math.random() * 200);
+    return;
+  }
   const p = handPos(ang, 0.55, 0.5, 1.45), rx = Math.cos(ang), rz = -Math.sin(ang);
   addBit(shell ? SHELL_G : CASING_G, shell ? M('#c0392b') : E('#d4a64a', 0.25), p, [rx * rnd(1.8, 3) - Math.sin(ang) * 0.6, rnd(2.2, 3.4), rz * rnd(1.8, 3) - Math.cos(ang) * 0.6], 7, 14);
   if (Math.random() < 0.6) setTimeout(() => AC && sfxAt('casing', p[0], p[2], 0.5, 25), 420 + Math.random() * 200);
@@ -5209,12 +5386,14 @@ function startReload(w) {
   if (!w || !MAG[w.id] || player.reloadT > 0 || player.inCar) return;
   if (w.inMag === undefined) w.inMag = Math.min(MAG[w.id], w.ammo);
   if (w.inMag >= MAG[w.id] || w.ammo <= w.inMag) return;
-  player.reloadT = RELOAD[w.id]; player.reloadW = w; sfx('click');
-  if (w.id !== 'shotgun') {   // 빈 탄창이 바닥으로 떨어진다
-    const p = handPos(player.h, 0.45, 0.35, 1.15);
-    addBit(MAG_G, M('#2a2a30'), p, [rnd(-0.4, 0.4), -0.5, rnd(-0.4, 0.4)], 14, 3);
-    setTimeout(() => AC && sfxAt('magDrop', p[0], p[2], 0.8, 30), 330);
-  }
+  player.reloadT = RELOAD[w.id]; player.reloadW = w; player.magOut = false; sfx('click');
+}
+function dropMag(w) {   // 빈 탄창(리볼버는 빈 탄피 여섯 개)이 바닥으로 떨어진다
+  const fps = fpsGun();
+  if (w.id === 'revolver') { for (let k = 0; k < 6; k++) { const p = fps ? viewPoint(0.12, -0.2, -0.45) : handPos(player.h, 0.45, 0.3, 1.2); addBit(CASING_G, E('#d4a64a', 0.35), p, [rnd(-0.5, 0.5), rnd(-1, 0.3), rnd(-0.5, 0.5)], 9, 8); } sfx('casing'); return; }
+  const p = fps ? viewPoint(0.2, -0.32, -0.48) : handPos(player.h, 0.45, 0.35, 1.15);
+  addBit(w.id === 'lmg' ? box(0.16, 0.16, 0.16) : MAG_G, M(w.id === 'lmg' ? '#3f4a30' : '#2a2a30'), p, [rnd(-0.4, 0.4), -0.8, rnd(-0.4, 0.4)], 14, 3);
+  setTimeout(() => AC && sfxAt('magDrop', p[0], p[2], 0.8, 30), fps ? 380 : 330);
 }
 function updateGunFx(dt) {
   player.recoil = Math.max(0, (player.recoil || 0) - dt * 7);
@@ -5223,7 +5402,11 @@ function updateGunFx(dt) {
     if (!w || weapon() !== w || player.inCar || player.swim) { player.reloadT = 0; player.reloadW = null; }
     else {
       const t0 = player.reloadT; player.reloadT -= dt;
+      const u = 1 - player.reloadT / RELOAD[w.id], u0 = 1 - t0 / RELOAD[w.id];
       if (w.id === 'shotgun' && Math.floor(t0 / 0.35) !== Math.floor(player.reloadT / 0.35)) sfx('click');   // 한 발씩 밀어 넣는다
+      if (w.id !== 'shotgun' && !player.magOut && u > 0.22) { player.magOut = true; dropMag(w); sfx('click'); }
+      if (w.id !== 'shotgun' && u0 < 0.62 && u >= 0.62) sfx('click');   // 새 탄창 '철컥'
+      if (u0 < 0.78 && u >= 0.78 && w.id !== 'revolver') sfx('reload');   // 장전 손잡이·슬라이드 당기기
       if (player.reloadT <= 0) { w.inMag = Math.min(MAG[w.id], w.ammo); player.reloadT = 0; player.reloadW = null; sfx('reload'); }
     }
   }
@@ -5244,13 +5427,20 @@ function updateGunFx(dt) {
 }
 function gunPose(pm) {   // 총 쥐는 자세: 두 손 파지, 반동, 재장전
   const w = weapon(), k = player.recoil || 0;
-  if (player.punchT > 0) { pm.armR.rotation.x = player.swing === 'bat' ? -2.6 + (0.25 - player.punchT) * 8 : -1.6; if (pm.foreR) pm.foreR.rotation.x = player.swing === 'bat' ? -0.3 : -0.15; return; }
+  if (player.punchT > 0) { pm.armR.rotation.x = (player.swing === 'bat' || player.swing === 'golf') ? -2.6 + (0.25 - player.punchT) * 8 : player.swing === 'knife' ? -1.5 - Math.sin(player.punchT * 25) * 0.3 : -1.6; if (pm.foreR) pm.foreR.rotation.x = (player.swing === 'bat' || player.swing === 'golf') ? -0.3 : -0.15; return; }
   if (w.melee) return;
   if (player.reloadT > 0 && MAG[w.id]) {
-    const r = player.reloadT / RELOAD[w.id];
-    pm.armR.rotation.x = -1.0; pm.armR.rotation.z = 0.25; if (pm.foreR) pm.foreR.rotation.x = -0.7;
-    pm.armL.rotation.x = r > 0.55 ? -0.35 : -0.9 + Math.sin(r * 14) * 0.12; pm.armL.rotation.z = r > 0.55 ? 0.1 : 0.6; if (pm.foreL) pm.foreL.rotation.x = r > 0.55 ? -0.2 : -1.1;
-    if (pm.body) pm.body.rotation.x += 0.08;
+    const u = 1 - player.reloadT / RELOAD[w.id], sm = (a, b) => { const t = clamp((u - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    // 오른손: 총을 가슴 앞에 비스듬히 / 왼손: 탄창 빼기 → 허리춤 탄창 → 끼우기 → 손잡이 당기기
+    pm.armR.rotation.x = -1.05 + sm(0.86, 1) * 0.2; pm.armR.rotation.z = 0.3; if (pm.foreR) pm.foreR.rotation.x = -0.75;
+    let ax, az2, fx;
+    if (u < 0.26) { ax = -1.0 - sm(0.1, 0.22) * 0.2; az2 = 0.55; fx = -1.0 + sm(0.14, 0.26) * 0.5; }        // 탄창을 잡아 뺀다
+    else if (u < 0.45) { const k = sm(0.26, 0.4); ax = -1.0 + k * 0.85; az2 = 0.55 - k * 0.35; fx = -0.5 + k * 0.3; }   // 허리 탄창 주머니로
+    else if (u < 0.64) { const k = sm(0.45, 0.6); ax = -0.15 - k * 0.95; az2 = 0.2 + k * 0.38; fx = -0.2 - k * 0.95; }   // 새 탄창을 올려 끼운다
+    else if (u < 0.9) { const k = Math.sin(clamp((u - 0.76) / 0.12, 0, 1) * Math.PI); ax = -1.25 + k * 0.25; az2 = 0.45; fx = -0.9 + k * 0.4; }   // 장전 손잡이
+    else { const k = sm(0.9, 1); ax = -1.0 * (1 - k) - 0.3 * k; az2 = 0.45 * (1 - k); fx = -0.6 * (1 - k); }
+    pm.armL.rotation.x = ax; pm.armL.rotation.z = az2; if (pm.foreL) pm.foreL.rotation.x = fx;
+    if (pm.body) { pm.body.rotation.x += 0.08 + Math.sin(clamp((u - 0.6) / 0.06, 0, 1) * Math.PI) * 0.05; pm.body.rotation.y = 0.15; }
     return;
   }
   const aiming = gtime - mouseT <= 2.5 || player.shootCD > -0.4 || k > 0.05;
@@ -5265,12 +5455,13 @@ function gunPose(pm) {   // 총 쥐는 자세: 두 손 파지, 반동, 재장전
 // ---- 공격
 let weapFlashT = 0;
 function meleeHit(w) {
-  player.punchT = 0.25; player.swing = w.id; sfx(w.id === 'bat' ? 'swing' : 'punch');
+  player.punchT = 0.25; player.swing = w.id; sfx(w.id === 'bat' || w.id === 'golf' || w.id === 'knife' ? 'swing' : 'punch');
   const fx = Math.sin(player.h), fz = Math.cos(player.h);
   const inArc = (q) => { const dx = q.x - player.pos.x, dz = q.y - player.pos.y, d = Math.hypot(dx, dz); return d < w.range && (dx * fx + dz * fz) / (d || 1) > 0.3; };
   for (const p of peds) {
     if (p.state === 'ko' || !inArc(p.pos)) continue;
-    p.hp -= w.dmg; puff('pow', p.pos.x, 1.8, p.pos.y, 4, 3, 3, 0.3, 0.3);
+    p.hp -= w.dmg; puff('pow', p.pos.x, 1.8, p.pos.y, 4, 3, 3, 0.3, 0.3); showHpBar(p);
+    if (p.hp > 0) hitReact(p, fx, fz, false);
     if (p.hp <= 0) koPed(p, fx, fz, w.force, true); else if (p.state === 'fight') { p.punchCD = Math.max(p.punchCD, 0.35); } else { p.state = 'walk'; provokePed(p); if (p.state !== 'fight') scarePed(p, player.pos.x, player.pos.y, 'startle'); }
     scareNear(p.pos.x, p.pos.y, 9, 'startle', p);
     if (policeNear(40)) crime(1);
@@ -5284,9 +5475,15 @@ function useWeapon() {
   const w = weapon();
   if (w.melee) { if (player.punchT <= -0.1) { meleeHit(w); player.shootCD = w.cd; } return; }
   if (w.ammo <= 0) { player.shootCD = 0.35; sfx('click'); weapFlashT = 0.8; return; }
-  const ang = aimAngle(); if (camMode !== 2 || player.inCar || player.seat) player.h = ang;
+  let ang = aimAngle(); if (camMode !== 2 || player.inCar || player.seat) player.h = ang;
   viewModel.kick = 1; xhairKick = 1;
-  const ox = player.pos.x + Math.sin(ang) * 0.9, oz = player.pos.y + Math.cos(ang) * 0.9;
+  let ox = player.pos.x + Math.sin(ang) * 0.9, oz = player.pos.y + Math.cos(ang) * 0.9, oy = 1.5, pitch = 0;
+  const fps = camMode === 2 && onFoot() && !player.inCar && !player.seat && camera.getWorldDirection;
+  if (fps) {   // 1인칭: 눈에서 조준점(화면 가운데)으로
+    camera.updateMatrixWorld(); const d = camera.getWorldDirection(_aimDir);
+    pitch = Math.asin(clamp(d.y, -1, 1)); ang = Math.atan2(d.x, d.z);
+    ox = camera.position.x + d.x * 0.5; oz = camera.position.z + d.z * 0.5; oy = camera.position.y + d.y * 0.5 - 0.04;
+  }
   player.shootCD = w.cd;
   if (w.kind === 'spray') { w.ammo = Math.max(0, w.ammo - 1); sprayExtinguisher(ang); return; }
   if (MAG[w.id]) {
@@ -5296,15 +5493,16 @@ function useWeapon() {
     w.inMag--;
   }
   w.ammo--;
-  if (w.kind === 'taser') { fireBullet(ox, oz, ang, 'player', 0, 0.17, 70, 0, 'taser'); sfx('taser'); return; }
+  if (w.kind === 'taser') { fireBullet(ox, oz, ang, 'player', 0, 0.17, 70, 0, 'taser', oy, pitch); sfx('taser'); return; }
   if (w.kind === 'throw') { throwItem(w.id, ang); sfx('swing'); return; }
   if (w.kind === 'rocket') { fireRocket(ox, oz, ang); sfx('rocket'); crime(1); return; }
-  for (let k = 0; k < w.pellets; k++) fireBullet(ox, oz, ang + rnd(-w.spread, w.spread), 'player', w.dmg, w.life * rnd(0.85, 1), w.speed || 95, w.pierce || 0);
+  for (let k = 0; k < w.pellets; k++) fireBullet(ox, oz, ang + rnd(-w.spread, w.spread), 'player', w.dmg, w.life * rnd(0.85, 1), w.speed || 95, w.pierce || 0, 'bullet', oy, pitch + rnd(-w.spread, w.spread) * 0.6);
+  if (fps) { viewModel.flashT = 0.05; muzzleFlash(ox + Math.sin(ang) * 0.4, oy, oz + Math.cos(ang) * 0.4); } else muzzleFlash(player.pos.x + Math.sin(ang) * 1.3, 1.5, player.pos.y + Math.cos(ang) * 1.3);
   netShot(ox, oz, ang, w.id, w.pellets);
-  player.recoil = Math.min(1.6, (player.recoil || 0) + (w.id === 'sniper' ? 1.5 : w.id === 'shotgun' ? 1.3 : w.id === 'smg' ? 0.45 : w.id === 'rifle' ? 0.6 : 0.9));
+  player.recoil = Math.min(1.6, (player.recoil || 0) + (w.id === 'sniper' ? 1.5 : w.id === 'shotgun' || w.id === 'revolver' ? 1.3 : w.id === 'smg' ? 0.45 : w.id === 'rifle' || w.id === 'lmg' ? 0.6 : 0.9));
   ejectCasing(ang, w.id === 'shotgun');
   if (MAG[w.id] && w.inMag <= 0 && w.ammo > 0) setTimeout(() => startReload(w), 160);
-  sfx(w.id === 'shotgun' ? 'shotgun' : w.id === 'sniper' ? 'sniper' : w.id === 'rifle' ? 'rifle' : 'shot');
+  sfx(w.id === 'shotgun' ? 'shotgun' : w.id === 'sniper' || w.id === 'revolver' ? 'sniper' : w.id === 'rifle' || w.id === 'lmg' ? 'rifle' : 'shot');
   if (w.id === 'shotgun' || w.id === 'sniper') shake = Math.min(1, shake + 0.35);
   puff('spark', player.pos.x + Math.sin(ang) * 1.3, 1.5, player.pos.y + Math.cos(ang) * 1.3, w.pellets > 1 ? 5 : 2, 1, 1, 0.3, 0.12);
   scareNear(player.pos.x, player.pos.y, 14, 'mix');
@@ -5468,6 +5666,7 @@ function updateCops(dt) {
     c.mesh.g.position.set(c.pos.x, groundY(c.pos.x, c.pos.y), c.pos.y); c.mesh.g.rotation.y = c.h;
     animPerson(c.mesh, c.phase, moving ? 1 : 0);
     if (c.aim) c.mesh.armR.rotation.x = -1.5;
+    animHit(c, dt);
   }
   // 대원이 모두 쓰러진 순찰차는 빈 차가 됨
   for (const car of cars) if (car.waiting && !cops.some(o => o.car === car && o.state !== 'ko')) { car.waiting = false; car.handbrake = false; }
@@ -5599,6 +5798,7 @@ const HORN = {   // 차종별 경적: 주파수들, 파형, 필터
   porter: { f: [350], wave: 'square', cut: 1300 }, bus: { f: [220, 277], wave: 'sawtooth', cut: 1150 },
   firetruck: { f: [175, 220, 262], wave: 'sawtooth', cut: 1000 }, scooter: { f: [880], wave: 'square', cut: 4200 },
   bike: { f: [2350, 2960], wave: 'sine', cut: 9000, trill: true },
+  pickup: { f: [340, 425], wave: 'square', cut: 1800 }, dump: { f: [180, 226], wave: 'sawtooth', cut: 1000 }, sportbike: { f: [760], wave: 'square', cut: 4000 }, foodtruck: { f: [400, 500], wave: 'square', cut: 2000 },
   compact: { f: [600, 755], wave: 'square', cut: 3200 }, ev: { f: [480, 600], wave: 'square', cut: 2800 },
   convertible: { f: [520, 655], wave: 'sawtooth', cut: 3000 }, minibus: { f: [250, 315], wave: 'sawtooth', cut: 1250 },
   cargo: { f: [330, 415], wave: 'square', cut: 1500 },
@@ -6095,6 +6295,7 @@ function exitCar(force) {
   player.h = c.h; c.driver = null; c.throttle = 0; c.steer = 0; c.handbrake = false;
   player.inCar = null; player.mesh.g.visible = true; sfx('door');
 }
+const _aimDir = new THREE.Vector3();
 function aimAngle() {
   if (camMode === 2) return player.inCar || player.seat ? (player.inCar || seatView()).h + carLook : fpsYaw;   // 1인칭: 화면 가운데로 쏜다
   // mouse aim (위에서 보는 시점일 때만)
@@ -6341,7 +6542,7 @@ function updatePeds(dt) {
       p.t -= dt;
       if (p.y > 0) { p.pos.x += p.vel.x * dt; p.pos.y += p.vel.y * dt; p.vy -= 25 * dt; p.y += p.vy * dt; if (p.y <= 0) { p.y = 0; p.vel.set(0, 0); } resolveCircle(p.pos, 0.4); }
       p.mesh.g.position.set(p.pos.x, groundY(p.pos.x, p.pos.y) + p.y, p.pos.y);
-      animFall(p.mesh, p, dt);
+      animFall(p.mesh, p, dt); if (p.hpBar && p.hpBar.sp.parent) { p.hpBar.sp.parent.remove(p.hpBar.sp); p.hpBarT = 0; }
       if (p.bubble) { p.bubbleT -= dt; if (p.bubbleT <= 0) { (p.bubble.parent && p.bubble.parent.remove(p.bubble)); p.bubble = null; } }
       if (p.t <= 0 && far > 60) spawnPed(p);
       continue;
@@ -6409,8 +6610,9 @@ function updatePeds(dt) {
       if (p.state === 'fight' && sp === 0) { const M0 = p.mesh; M0.armL.rotation.x = -1.3; M0.armR.rotation.x = p.punchA > 0 ? -1.7 : -1.2; if (M0.foreL) { M0.foreL.rotation.x = -1.2; M0.foreR.rotation.x = p.punchA > 0 ? 0 : -1.1; } if (M0.body) M0.body.rotation.x = p.punchA > 0 ? 0.15 : 0.05; }
       if (p.state === 'angry') { const M0 = p.mesh; M0.armR.rotation.x = -2.2 + Math.sin(gtime * 18) * 0.25; if (M0.foreR) M0.foreR.rotation.x = -0.6; }
     }
-    if (p.bubble) { p.bubbleT -= dt; if (p.bubbleT <= 0) { (p.bubble.parent && p.bubble.parent.remove(p.bubble)); p.bubble = null; } }
     }
+    if (p.state !== 'ko') animHit(p, dt); updateHpBar(p, dt);   // 겁먹은 상태에서도
+    if (p.bubble) { p.bubbleT -= dt; if (p.bubbleT <= 0) { (p.bubble.parent && p.bubble.parent.remove(p.bubble)); p.bubble = null; } }
     // car hits
     for (const c of cars) {
       const ex = p.pos.x - c.pos.x, ez = p.pos.y - c.pos.y; if (ex * ex + ez * ez > c.reach2) continue;
@@ -6429,23 +6631,39 @@ function updatePeds(dt) {
 
 // ============ Bullets / particles / pickups ============
 function updateBullets(dt) {
+  if (muzzleT > 0) { muzzleT -= dt; if (MUZZLE_L) MUZZLE_L.intensity = Math.max(0, muzzleT / 0.06) * 3.2; }
   for (let n = bullets.length - 1; n >= 0; n--) {
     const b = bullets[n]; let dead = false;
-    for (let s = 0; s < 3 && !dead; s++) {
-      b.x += b.vx * dt / 3; b.z += b.vz * dt / 3;
-      const hb = pointInBox(b.x, b.z);
+    const steps = Math.max(3, Math.ceil(Math.hypot(b.vx, b.vz, b.vy || 0) * dt / 0.45));
+    for (let s = 0; s < steps && !dead; s++) {
+      const px = b.x, pz = b.z;
+      b.x += b.vx * dt / steps; b.z += b.vz * dt / steps; b.y = (b.y ?? 1.5) + (b.vy || 0) * dt / steps;
+      const gyB = groundY(b.x, b.z), hgt = b.y - gyB;
+      if (hgt < 0.03) { puff('smoke', b.x, gyB + 0.2, b.z, 2, 0.5, 1.2, 0.25, 0.4); puff('spark', b.x, gyB + 0.1, b.z, 2, 1.5, 2, 0.15, 0.2); bulletHole(b.x, gyB + 0.36, b.z, 0, 0, true); dead = true; break; }   // 바닥에 맞음
+      let hb = pointInBox(b.x, b.z);
+      if (hb && ((hb.brk && !hb.brk.heavy && hb.tag !== 'tree' && hb.tag !== 'pole' && hgt > 1.4) || (hb.tag === 'fence' && hgt > 1.7) || hgt > 60)) hb = null;   // 낮은 물체 위로는 지나간다
       if (b.kind !== 'ghost' && bulletHitsRemote(b)) { dead = true; break; }
       if (b.owner === 'player' && b.kind !== 'ghost' && hitHeli(b.x, b.z, b.dmg)) { dead = true; break; }
-      if (hb) { if (hb.brk && hb.brk.shootable && !hb.brk.broken) breakIt(hb.brk, b.vx * 0.06, b.vz * 0.06, null); puff('spark', b.x, 1.5, b.z, 3, 3, 3, 0.2, 0.25); if (gtime > ricoNext) { ricoNext = gtime + 0.12; sfxAt('ricochet', b.x, b.z, 1, 50); } dead = true; break; }
+      if (hb) {
+        if (hb.brk && hb.brk.shootable && !hb.brk.broken) breakIt(hb.brk, b.vx * 0.06, b.vz * 0.06, null);
+        puff('spark', b.x, b.y, b.z, 3, 3, 3, 0.2, 0.25); puff('smoke', b.x, b.y, b.z, 1, 0.4, 0.6, 0.3, 0.45);   // 불꽃 + 돌가루
+        if (!hb.brk && b.kind !== 'ghost') { const nx = px < hb.minx ? -1 : px > hb.maxx ? 1 : 0, nz = nx ? 0 : pz < hb.minz ? -1 : 1; bulletHole(nx ? (nx < 0 ? hb.minx : hb.maxx) : b.x, b.y, nz ? (nz < 0 ? hb.minz : hb.maxz) : b.z, nx, nz, false); }
+        if (gtime > ricoNext) { ricoNext = gtime + 0.12; sfxAt('ricochet', b.x, b.z, 1, 50); } dead = true; break;
+      }
       if (b.kind === 'ghost') continue;   // 다른 플레이어가 쏜 총알은 보이기만 한다
-      for (const p of peds) if (p.state !== 'ko' && !b.hit.has(p) && Math.abs(p.pos.x - b.x) < 0.7 && Math.abs(p.pos.y - b.z) < 0.7) {
+      const tall = hgt > 0.05 && hgt < 1.95;   // 사람 키 높이에서만 맞는다 (머리 위로 쏘면 빗나감)
+      if (tall) for (const p of peds) if (p.state !== 'ko' && !b.hit.has(p) && Math.abs(p.pos.x - b.x) < 0.6 && Math.abs(p.pos.y - b.z) < 0.6) {
         if (b.kind === 'taser') { stunPed(p); dead = true; break; }
-        p.hp -= b.dmg; b.hit.add(p); if (b.pierce > 0) b.pierce--; else dead = true;
-        if (p.hp <= 0) koPed(p, b.vx, b.vz, 4, true); else { puff('pow', p.pos.x, 1.6, p.pos.y, 3, 2, 2, 0.25, 0.25); p.state = 'walk'; scarePed(p, player.pos.x, player.pos.y, 'cower'); }
+        const head = hgt > 1.5, dmg = b.dmg * (head ? 2.2 : 1);
+        p.hp -= dmg; b.hit.add(p); if (b.pierce > 0) b.pierce--; else dead = true;
+        showHpBar(p);
+        if (p.hp <= 0) { koPed(p, b.vx, b.vz, head ? 6 : 4, true); if (head && b.owner === 'player') puff('pow', p.pos.x, 2, p.pos.y, 5, 2, 2, 0.3, 0.3); }
+        else { hitReact(p, b.vx, b.vz, head); p.state = 'walk'; scarePed(p, player.pos.x, player.pos.y, 'cower'); }
         break;
       }
       if (dead) break;
-      for (const c of cops) if (c.state !== 'ko' && !b.hit.has(c) && Math.abs(c.pos.x - b.x) < 0.7 && Math.abs(c.pos.y - b.z) < 0.7) {
+      if (tall) for (const c of cops) if (c.state !== 'ko' && !b.hit.has(c) && Math.abs(c.pos.x - b.x) < 0.6 && Math.abs(c.pos.y - b.z) < 0.6) {
+        if (b.kind !== 'taser') hitReact(c, b.vx, b.vz, hgt > 1.5);
         if (b.kind === 'taser') { stunCop(c); dead = true; break; }
         hurtCop(c, b.dmg, b.vx, b.vz, 4); b.hit.add(c); if (b.pierce > 0) b.pierce--; else dead = true; break;
       }
@@ -6454,7 +6672,7 @@ function updateBullets(dt) {
       if (b.kind === 'taser') continue;
       for (const c of cars) {
         if (!c.alive || c === player.inCar || (player.seat && c === player.seat.car && b.owner === 'player')) continue;
-        const dx = b.x - c.pos.x, dz = b.z - c.pos.y; if (dx * dx + dz * dz > (c.big ? 30 : 6.5)) continue;
+        const dx = b.x - c.pos.x, dz = b.z - c.pos.y; if (dx * dx + dz * dz > (c.big ? 30 : 6.5) || hgt > (c.big ? 3.6 : 2.0)) continue;
         c.health -= b.dmg * (c.small && c.type !== 'policebike' ? 0.4 : 0.28); puff('spark', b.x, 1.2, b.z, 3, 3, 3, 0.2, 0.25); dead = true;
         if (Math.random() < 0.3) sfxAt('glass', b.x, b.z, 0.8, 50); else sfxAt('clang', b.x, b.z, 0.5, 50);
         if (c.driver === 'npc') { c.cruise = Math.min(c.max, 17); }
@@ -6463,7 +6681,7 @@ function updateBullets(dt) {
     }
     b.life -= dt;
     if (dead || b.life <= 0) { scene.remove(b.m); bullets.splice(n, 1); continue; }
-    b.m.position.set(b.x, 1.5, b.z);
+    b.m.position.set(b.x, b.y ?? 1.5, b.z);
   }
 }
 function updateParticles(dt) {
@@ -6936,11 +7154,18 @@ const viewModel = (() => {
   const fist = part(0.14, 0.14, 0.14, '#e8b98e', 0, 0, -0.1);
   body.visible = barrel.visible = mag.visible = false;
   const models = {};
-  for (const id of ['pistol', 'smg', 'shotgun', 'taser', 'rifle', 'sniper', 'grenade', 'molotov', 'rocket', 'extinguisher', 'bat']) {
+  for (const id of ['pistol', 'smg', 'shotgun', 'taser', 'rifle', 'sniper', 'grenade', 'molotov', 'rocket', 'extinguisher', 'bat', 'knife', 'golf', 'revolver', 'lmg']) {
     const mm = buildGunModel(id, mat); mm.g.traverse(o => { if (o.isMesh) o.renderOrder = 50; if (o.material) o.material.depthTest = false; });
     mm.g.position.set(0, 0.0, -0.06); mm.g.scale.setScalar(0.62); mm.g.visible = false; g.add(mm.g); models[id] = mm;
+    if (mm.mag) { mm.mag.userData.p0 = mm.mag.position.clone(); mm.mag.userData.vis0 = mm.mag.visible; }
   }
-  return { g, hand, sleeve, body, barrel, mag, fist, models, kick: 0, bob: 0 };
+  // 왼손 (재장전할 때 나타난다) + 손에 든 새 탄창/탄약
+  const handL = new THREE.Group(); g.add(handL); handL.visible = false;
+  for (const [w, h, d, c, x, y, z] of [[0.11, 0.11, 0.22, '#e8b98e', 0, 0, 0], [0.15, 0.15, 0.36, '#1b1b22', 0.02, -0.02, 0.26]]) { const o = new THREE.Mesh(box(w, h, d), mat(c)); o.position.set(x, y, z); o.renderOrder = 50; handL.add(o); }
+  const spare = new THREE.Mesh(box(0.045, 0.13, 0.07), mat('#1b1b20')); spare.position.set(0, 0.1, -0.08); spare.renderOrder = 51; handL.add(spare);
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ color: 0xffc070, map: SIREN_TEX, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false }));
+  flash.renderOrder = 52; flash.visible = false; g.add(flash);
+  return { g, hand, sleeve, body, barrel, mag, fist, models, handL, spare, flash, flashT: 0, kick: 0, bob: 0 };
 })();
 function updateViewModel(dt, pc) {
   const V = viewModel, w = weapon();
@@ -6952,25 +7177,48 @@ function updateViewModel(dt, pc) {
   V.kick = Math.max(0, V.kick - dt * 6); V.bob += dt * (player.moving > 0.2 ? 9 : 2);
   const b = player.moving > 0.2 ? Math.sin(V.bob) * 0.015 : Math.sin(V.bob) * 0.004;
   V.g.position.set(0.26 + b, -0.24 + Math.abs(b) - V.kick * 0.03, -0.55 + V.kick * 0.08);
-  const rl = player.reloadT > 0 ? Math.sin(Math.min(1, 1 - player.reloadT / (RELOAD[w.id] || 1)) * Math.PI) : 0;   // 재장전: 총을 기울여 내린다
-  if (V.models[w.id] && V.models[w.id].mag) V.models[w.id].mag.visible = !(rl > 0.6);
-  V.g.position.y -= rl * 0.12;
-  V.g.rotation.set(V.kick * 0.25 + (player.punchT > 0 ? -0.6 : 0) - rl * 0.35, 0, rl * 0.5);
+  // 총구 불꽃
+  V.flashT = Math.max(0, (V.flashT || 0) - dt); V.flash.visible = V.flashT > 0 && !melee;
+  if (V.flash.visible) { const L = longGun ? -0.75 : -0.42; V.flash.position.set(0, 0.04, L); V.flash.rotation.z = Math.random() * 3; V.flash.scale.setScalar(0.8 + Math.random() * 0.7); }
+  // 재장전: 기울이기 → 탄창 빼기 → 왼손이 새 탄창을 가져와 → 끼우고(툭) → 장전 손잡이 당기기 → 제자리
+  const mm = V.models[w.id], mg = mm && mm.mag, R = RELOAD[w.id] || 1, u = player.reloadT > 0 && player.reloadW === w ? 1 - player.reloadT / R : -1;
+  const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  let tilt = 0, drop = 0, jolt = 0, rack = 0; const HL = V.handL; HL.visible = u >= 0 && !melee;
+  if (mg && mg.userData.p0) { mg.position.copy(mg.userData.p0); mg.visible = mg.userData.vis0; }
+  if (u >= 0) {
+    tilt = sm(0, 0.14, u) * (1 - sm(0.86, 1, u)); drop = tilt;
+    if (w.id === 'shotgun') {   // 산탄총: 한 발씩 아래 구멍으로 밀어 넣는다
+      const ph = (u * R / 0.35) % 1; HL.position.set(-0.02, -0.2 + Math.sin(ph * Math.PI) * 0.08, -0.22); HL.rotation.set(0.3, 0, 0); V.spare.scale.set(0.9, 0.45, 1); V.spare.material.color.set('#c0392b');
+      if (u > 0.9) rack = sm(0.9, 0.96, u) * (1 - sm(0.96, 1, u));
+    } else {
+      V.spare.scale.set(1, 1, 1); V.spare.material.color.set(w.id === 'revolver' ? '#c9a030' : '#1b1b20');
+      const out = sm(0.14, 0.26, u), bring = sm(0.3, 0.52, u), seat = sm(0.52, 0.64, u);
+      if (mg) { mg.position.y = mg.userData.p0.y - out * 0.35 * (1 - seat); mg.visible = w.id === 'revolver' ? u > 0.15 && u < 0.85 : !(u > 0.26 && u < 0.52); }
+      V.spare.visible = u > 0.26 && u < 0.6;
+      HL.position.set(-0.22 + bring * 0.22 - sm(0.66, 0.8, u) * 0.12, -0.55 + bring * 0.33 + seat * 0.05 + sm(0.66, 0.8, u) * 0.12, -0.12 - sm(0.66, 0.8, u) * 0.05 + sm(0.8, 0.9, u) * 0.1);
+      HL.rotation.set(0.4 - bring * 0.3, 0.3 * (1 - bring), 0);
+      jolt = Math.sin(clamp((u - 0.62) / 0.06, 0, 1) * Math.PI) * 0.06;   // 탄창을 손바닥으로 '툭'
+      rack = w.id === 'revolver' ? 0 : Math.sin(clamp((u - 0.8) / 0.08, 0, 1) * Math.PI);   // 장전 손잡이
+      if (u > 0.92) HL.position.y -= sm(0.92, 1, u) * 0.5;
+    }
+  }
+  V.g.position.y -= drop * 0.1 - jolt; V.g.position.z += rack * 0.04;
+  V.g.rotation.set(V.kick * 0.25 + (player.punchT > 0 ? -0.6 : 0) - tilt * 0.3 + jolt * 1.5, -tilt * 0.25, tilt * 0.6 + rack * 0.08);
 }
 // ---- 1인칭 운전석 (차 안에 붙어서 서스펜션을 따라 흔들린다)
 const EYE = {   // 차 기준 눈 위치 [x(왼쪽+), y, z(앞+)]
   bus: [0.75, 2.45, 4.1], minibus: [0.65, 2.25, 2.7], porter: [0.45, 1.95, 1.95], cargo: [0.45, 1.95, 1.95], firetruck: [0.6, 2.55, 3.3],
-  armored: [0.55, 2.25, 1.9], armytruck: [0.5, 2.05, 2.5], tank: [0, 2.45, 0.6], van: [0.45, 1.95, 1.25], ambulance: [0.45, 1.95, 1.25],
+  armored: [0.55, 2.25, 1.9], dump: [0.6, 2.6, 3.0], foodtruck: [0.45, 2.0, 1.4], pickup: [0.45, 1.75, 0.55], sportbike: [0, 1.95, -0.2], armytruck: [0.5, 2.05, 2.5], tank: [0, 2.45, 0.6], van: [0.45, 1.95, 1.25], ambulance: [0.45, 1.95, 1.25],
   suv: [0.45, 1.6, 0.05], compact: [0.38, 1.35, -0.1], hatch: [0.4, 1.38, -0.05], scooter: [0, 2.0, -0.15], policebike: [0, 2.0, -0.15], bike: [0, 1.95, -0.1], boat: [0.4, 1.95, -0.1],
 };
 const eyeOf = (c) => EYE[c.type] || [0.42, 1.42, -0.15];
 const CK = {};
 const ckMat = (c, k = 0.3) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: k });
 function cockpitStyle(t) {
-  if (['scooter', 'policebike', 'bike'].includes(t)) return 'bar';
+  if (['scooter', 'policebike', 'bike', 'sportbike'].includes(t)) return 'bar';
   if (t === 'boat') return 'helm'; if (t === 'tank') return 'tank';
   if (['bus', 'minibus'].includes(t)) return 'bus';
-  if (['porter', 'cargo', 'firetruck', 'armored', 'armytruck'].includes(t)) return 'truck';
+  if (['porter', 'cargo', 'firetruck', 'armored', 'armytruck', 'dump', 'foodtruck'].includes(t)) return 'truck';
   return 'car';
 }
 function buildCockpit(c) {
@@ -8387,13 +8635,13 @@ function update(dt) {
     }
     if (c.sirenOn && c === player.inCar && Math.random() < dt * 2) for (const o of cars) { if (o.driver !== 'npc') continue; const rx = o.pos.x - c.pos.x, rz = o.pos.y - c.pos.y; if (rx * rx + rz * rz < 900 && rx * Math.sin(c.h) + rz * Math.cos(c.h) > 0) o.yieldT = 2; }
     if (c.parts.red && (c.driver === 'police' || c.type === 'firetruck' || c.type === 'ambulance' || c.unit || c === player.inCar)) {
-      const act = c.chase || c.sirenOn;
-      const on = act && Math.floor(gtime * 8) % 2;
-      c.parts.red.material.emissiveIntensity = act ? (on ? 2 : 0.1) : 0.3; c.parts.blue.material.emissiveIntensity = act ? (on ? 0.1 : 2) : 0.3;
-    }
+      const act = (c.chase || c.sirenOn) && c.alive, [fr, fb] = act ? sirenFlash(gtime + (c.sirPh || (c.sirPh = Math.random() * 3))) : [0, 0];
+      c.parts.red.material.emissiveIntensity = act ? 0.15 + fr * 3.2 : 0.3; c.parts.blue.material.emissiveIntensity = act ? 0.15 + fb * 3.2 : 0.3;
+      sirenFx(c, act, fr, fb);
+    } else if (c.sirFx) sirenFx(c, false, 0, 0);
     syncCar(c, dt);
   }
-  carCarCollisions();
+  carCarCollisions(); updateSirenLights();
   // recycle traffic
   const pp = targetPos();
   for (const c of [...cars]) {
@@ -8545,7 +8793,7 @@ function updateBloom() {
 }
 for (const p of LAYOUT.parked) {
   if (Math.abs(p.x - S.lot.x) < 1 && Math.abs(p.z - S.lot.z) < 1) continue;
-  const pr = Math.random(), pt = p.type === 'taxi' ? 'taxi' : pr < 0.2 ? 'suv' : pr < 0.32 ? 'hatch' : pr < 0.42 ? 'van' : pr < 0.54 ? 'compact' : pr < 0.66 ? 'ev' : pr < 0.7 ? 'convertible' : 'sedan';
+  const pr = Math.random(), pt = p.type === 'taxi' ? 'taxi' : pr < 0.2 ? 'suv' : pr < 0.32 ? 'hatch' : pr < 0.42 ? 'van' : pr < 0.54 ? 'compact' : pr < 0.66 ? 'ev' : pr < 0.7 ? 'convertible' : pr < 0.78 ? 'pickup' : 'sedan';
   const c = createCar(pt, pt === 'taxi' ? '#ff8a1e' : p.color, p.x, p.z, p.h); c.parked = true; c.engineOn = false; c.locked = Math.random() < 0.75;
 }
 // 길가 불법 주차: 교차로·건널목·특수 건물 앞·주차장 입구를 피해 도로 가장자리에 세운다 (비상등 깜빡)
