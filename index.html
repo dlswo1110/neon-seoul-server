@@ -162,6 +162,17 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 #tbWpn{right:186px;bottom:96px;width:52px;height:52px;background:rgba(199,125,255,.9);font-size:13px}
 #tbCam{right:84px;bottom:176px;width:48px;height:48px;background:rgba(255,255,255,.6);font-size:12px}
 #tbIgn{right:150px;bottom:166px;width:58px;height:58px;background:rgba(255,138,30,.95);font-size:13px;animation:tbPulse 1s ease-in-out infinite}
+#guide{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(8,4,20,.55);pointer-events:auto}
+#guide[hidden]{display:none}
+#guide .gcard{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;background:var(--deep,#1a0f33);border:3px solid #000;box-shadow:6px 6px 0 #000;padding:18px 20px;font-family:"Do Hyeon",sans-serif;color:#f4f0ff}
+#guide h2{margin:0 0 10px;font-size:24px;font-weight:400;color:var(--dusk-3,#ffd23f)}
+#guide ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}
+#guide li{display:flex;gap:10px;align-items:center;font-size:16px}
+#guide kbd{min-width:84px;text-align:center;background:#2d1d55;border:2px solid #000;border-bottom-width:4px;border-radius:6px;padding:3px 8px;font:inherit;font-size:14px;color:#fff}
+#guide .grow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px}
+#guide label{font-size:14px;color:#cfc2e6;display:flex;gap:6px;align-items:center}
+#guide button{font:inherit;font-size:17px;padding:7px 20px;background:var(--dusk-1,#ff3ea5);border:3px solid #000;box-shadow:3px 3px 0 #000;color:#fff;cursor:pointer}
+#guide .tonly{display:none} body.touch #guide .tonly{display:flex} body.touch #guide .konly{display:none}
 #phone{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:18px;width:300px;height:560px;max-height:calc(100% - 36px);z-index:60;background:#0b0b10;border:3px solid #2a2a33;border-radius:34px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.6),inset 0 0 0 2px #444;transform:translateY(0);transition:transform .25s ease,opacity .25s;font-family:"Do Hyeon",sans-serif;color:#f4f4f8;pointer-events:auto}
 #phone[hidden]{display:block!important;transform:translateY(120%);opacity:0;pointer-events:none}
 #phone .scr{position:relative;width:100%;height:100%;border-radius:26px;overflow:hidden;background:linear-gradient(160deg,#2b1055 0%,#7597de 55%,#ff8ac0 100%);display:flex;flex-direction:column}
@@ -438,6 +449,25 @@ body.touch #lockHint{display:none}
   </div>
 </div>
 
+<div id="guide" hidden role="dialog" aria-label="조작 안내"><div class="gcard">
+  <h2>조작 안내</h2>
+  <ul>
+    <li class="konly"><kbd>Backspace</kbd>휴대폰 꺼내기 (퀘스트·지도·메시지·설정)</li>
+    <li class="konly"><kbd>V</kbd>시점 바꾸기 (위 · 3인칭 · 1인칭)</li>
+    <li class="konly"><kbd>M</kbd>지도 보기 · 클릭하면 목적지 핑</li>
+    <li class="konly"><kbd>WASD</kbd>걷기 · 운전 &nbsp;<kbd>Shift</kbd>달리기 · 부스트</li>
+    <li class="konly"><kbd>E</kbd>타기 · 들어가기 · 담 넘기 · 말 걸기</li>
+    <li class="konly"><kbd>클릭 · K</kbd>공격 &nbsp;<kbd>R</kbd>재장전 · 시동</li>
+    <li class="konly"><kbd>Tab</kbd>무기 바꾸기 &nbsp;<kbd>Enter</kbd>채팅</li>
+    <li class="konly"><kbd>Esc · P</kbd>일시정지 · 조작법 다시 보기</li>
+    <li class="tonly"><kbd>폰</kbd>위쪽 '폰' 버튼: 퀘스트·지도·설정</li>
+    <li class="tonly"><kbd>시점</kbd>위쪽 '시점' 버튼으로 시점 바꾸기</li>
+    <li class="tonly"><kbd>지도</kbd>위쪽 '지도' 버튼 · 누르면 목적지 핑</li>
+    <li class="tonly"><kbd>왼쪽 화면</kbd>끌어서 이동 · 운전</li>
+    <li class="tonly"><kbd>파란 버튼</kbd>타기 · 들어가기 &nbsp;<kbd>분홍</kbd>공격</li>
+  </ul>
+  <div class="grow"><label><input type="checkbox" id="guideNo"> 다음부터 보지 않기</label><button type="button" id="guideOk">확인</button></div>
+</div></div>
 <div id="phone" hidden role="dialog" aria-label="휴대폰"><div class="scr"><div class="notch"></div>
   <div class="bar"><span id="phClock">12:00</span><span id="phSig">LTE 🔋</span></div>
   <div class="home" id="phHome">
@@ -1153,7 +1183,9 @@ function breakIt(o, vx, vz, car) {
   if (!o.topple && obj && obj.children && obj.children.length > 1 && !o.insts) {
     d.parts = obj.children.map(m => ({ m, p0: m.position.clone(), r0: m.rotation.clone(), v: new THREE.Vector3(rnd(-1.6, 1.6), rnd(0.5, 2.5), rnd(-1.6, 1.6)), w: new THREE.Vector3(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)) }));
   }
-  if (o.topple && car) { d.w += sp * 0.03; d.bend = true; }   // 세게 받히면 더 빨리 넘어간다
+  if (o.topple && car) { d.w += sp * 0.03; d.bend = true; }
+  if (o.kind === 'busstop' && d.vel) { d.vel.multiplyScalar(0.2); d.vel.y = 1.2; d.spin.multiplyScalar(0.08); }
+  if (o.kind === 'busstop') { for (let k = 0; k < 18; k++) addBit(SHARD_G, GLASS_SHARD, [o.x + rnd(-3, 3), rnd(0.6, 2.4), o.z + rnd(-0.3, 0.3)], [dx * sp * 0.3 + rnd(-3, 3), rnd(1.5, 5), dz * sp * 0.3 + rnd(-3, 3)], 10, 12); sfxAt('glass', o.x, o.z, 1, 70); }   // 세게 받히면 더 빨리 넘어간다
   sfx(o.sound || 'clatter');
   puff(o.heavy ? 'smoke' : 'spark', o.x, 1, o.z, o.heavy ? 5 : 4, 3, 3, 0.4, 0.5);
   if (o.geyser) geysers.push({ x: o.x, z: o.z, t: 14 });
@@ -1578,13 +1610,47 @@ window.__lampLens = new THREE.MeshLambertMaterial({ color: 0xfff4dc, emissive: 0
   instBoxes(sh, WHITE_M(), { colored: true, shadow: true });
 }
 // 버스 정류장
-for (const [i, j] of [[1, 3], [3, 1], [5, 3], [2, 6], [7, 3], [6, 5], [0, 5], [8, 8]]) {
+const STOP_NAMES = ['종로2가', '을지로입구', '시청앞', '남대문시장', '서울역', '광화문', '명동입구', '충무로역'];
+const busInfoTex = (name) => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d'); if (g && g.fillText) { g.fillStyle = '#0a0a0c'; g.fillRect(0, 0, 256, 96); g.font = '18px "Do Hyeon", sans-serif'; g.fillStyle = '#9ff3ff'; g.fillText(name + ' 정류장', 10, 22); g.fillStyle = '#ffb02e'; g.fillText('472   3분 후 도착', 10, 50); g.fillText('7016  곧 도착', 10, 76); } const t = new THREE.CanvasTexture(c); return t; };
+STOP_NAMES.forEach((nm, n) => {
+  const [i, j] = [[1, 3], [3, 1], [5, 3], [2, 6], [7, 3], [6, 5], [0, 5], [8, 8]][n];
   const x = i * B + B / 2, z = (j + 1) * B - HALF - 1.6;
-  mk(box(6, 0.15, 1.6), M('#3b7dd8'), x, 2.6, z);
-  mk(box(6, 2.2, 0.08), E('#bfe3ff', 0.5), x, 1.4, z + 0.7, scene, false);
-  mk(box(4, 0.15, 0.5), M('#d9d2c5'), x, 0.8, z + 0.4);
-  addBox(x - 3, z + 0.6, x + 3, z + 0.8, 'stop');
-}
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const P = (w, h, d, m, px, py, pz, sh = false) => { const o = new THREE.Mesh(box(w, h, d), m); o.position.set(px, py, pz); o.castShadow = sh; o.receiveShadow = true; g.add(o); return o; };
+  const steel = M('#b9bcc6'), dark = M('#2a2d36'), blue = M('#2b5fd9'), glass = new THREE.MeshLambertMaterial({ color: 0xbfe3ff, emissive: 0x203040, transparent: true, opacity: 0.38, depthWrite: false });
+  // 지붕 (살짝 기운 판 + 파란 테두리 + 아래 조명 띠 + 이름판)
+  const roof = P(6.4, 0.12, 2.0, M('#e8eaf0'), 0, 2.75, 0.05, true); roof.rotation.x = -0.06;
+  P(6.5, 0.22, 0.1, blue, 0, 2.68, -0.95); P(6.5, 0.22, 0.1, blue, 0, 2.8, 1.05);
+  P(6.0, 0.04, 0.12, E('#fff3d0', 0.9), 0, 2.62, 0.0);
+  const nameS = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.3), new THREE.MeshBasicMaterial({ map: signTex(nm, '#2b5fd9', false), transparent: true })); nameS.position.set(0, 2.68, -1.01); nameS.rotation.y = Math.PI; g.add(nameS);
+  // 기둥 4개
+  for (const sx of [-2.95, 2.95]) for (const sz of [-0.7, 0.75]) P(0.1, 2.6, 0.1, steel, sx, 1.6, sz);
+  // 뒤 유리벽 3칸 + 틀, 옆 유리벽
+  for (let k = -1; k <= 1; k++) { P(1.9, 2.0, 0.04, glass, k * 1.97, 1.45, 0.75); P(0.06, 2.1, 0.08, steel, k * 1.97 + 0.98, 1.45, 0.75); }
+  P(5.9, 0.08, 0.1, steel, 0, 2.47, 0.75); P(5.9, 0.08, 0.1, steel, 0, 0.42, 0.75);
+  P(0.04, 1.9, 1.3, glass, -2.95, 1.45, 0.05);
+  // 광고판 (밝은 포스터) — 오른쪽 끝
+  P(0.22, 2.0, 1.3, dark, 2.95, 1.42, 0.05);
+  P(0.02, 1.7, 1.1, E(['#ff8ac0', '#ffd23f', '#2de2e6', '#7dff9b'][n % 4], 0.9), 2.83, 1.45, 0.05);
+  // 의자: 앉는 판 + 다리
+  P(3.4, 0.07, 0.45, M('#c9a06a'), -0.3, 0.75, 0.42); for (const sx of [-1.8, -0.3, 1.2]) P(0.06, 0.42, 0.3, steel, sx, 0.52, 0.42);
+  // 버스 도착 안내판 (지붕 아래 매달림)
+  const info = new THREE.Mesh(box(1.4, 0.5, 0.08), [dark, dark, dark, dark, new THREE.MeshBasicMaterial({ map: busInfoTex(nm) }), dark]); info.position.set(-1.4, 2.22, -0.2); g.add(info);
+  P(0.03, 0.3, 0.03, steel, -1.9, 2.5, -0.2); P(0.03, 0.3, 0.03, steel, -0.9, 2.5, -0.2);
+  // 노선도 판
+  P(0.9, 1.1, 0.03, M('#f4f4f4'), 1.6, 1.45, 0.72); P(0.8, 0.06, 0.02, blue, 1.6, 1.85, 0.7); for (let k = 0; k < 4; k++) P(0.6, 0.03, 0.02, M('#6a6f78'), 1.6, 1.65 - k * 0.18, 0.7);
+  // 정류장 표지 기둥 (둥근 표지 + 노선 번호판) — 연석 쪽
+  P(0.08, 3.0, 0.08, steel, 3.6, 1.8, 1.25);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 16).rotateX(Math.PI / 2), blue); disc.position.set(3.6, 3.1, 1.25); g.add(disc);
+  const discF = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), M('#f4f4f4')); discF.position.set(3.6, 3.1, 1.28); g.add(discF);
+  P(0.5, 0.6, 0.04, M('#f4f4f4'), 3.6, 2.4, 1.25);
+  // 휴지통
+  P(0.4, 0.75, 0.4, M('#5a8a5a'), -3.5, 0.68, 0.3); P(0.44, 0.06, 0.44, dark, -3.5, 1.07, 0.3);
+  // 바닥: 점자블록(노란 줄) + 정류장 바닥판
+  P(7.4, 0.03, 0.4, M('#ffd23f'), 0, 0.33, -1.05); P(6.4, 0.03, 1.9, M('#9aa0aa'), 0, 0.32, 0.05);
+  const o = makeBreakable({ kind: 'busstop', x, z: z + 0.75, w: 6.0, d: 0.3, tag: 'stop', min: 8, slow: 0.62, dmg: 12, heavy: true, fly: 0.3, sound: 'glass', obj: g });
+  o.home = g.position.clone(); o.homeQ = g.quaternion.clone();
+});
 
 // ---- 건물
 function uvTile(geo, w, h, d, tile) {
@@ -3722,6 +3788,7 @@ addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   if (netPanelOpen) { if (['KeyO', 'Escape'].includes(e.code)) toggleNetPanel(false); return; }
   if (e.code === 'Backspace') { e.preventDefault(); if (!e.repeat && (phoneOpen || (state === 'play' && !wheelOpen && !shopOpen))) { if (mapOpen) closeMap(); togglePhone(); } return; }
+  if (guideOpen) { e.preventDefault(); if (['Enter', 'Escape', 'Space', 'NumpadEnter'].includes(e.code)) closeGuide(); return; }
   if (phoneOpen) { if (e.code === 'Escape') { e.preventDefault(); if (phoneApp) phoneHome(); else togglePhone(false); } return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
   if (wheelOpen) { wheelKey(e); return; }
@@ -3851,7 +3918,7 @@ function placeJoyHome() { const j = $('joy'); j.style.left = Math.max(110, inner
 }
 function touchUpdate() {
   if (!isTouch) return;
-  const T = $('touch'), busy = state !== 'play' || phoneOpen || mapOpen || shopOpen || wheelOpen || net.chatOpen || netPanelOpen || (inside.on && inside.phase !== 'walk' && inside.phase !== 'sit');
+  const T = $('touch'), busy = state !== 'play' || phoneOpen || guideOpen || mapOpen || shopOpen || wheelOpen || net.chatOpen || netPanelOpen || (inside.on && inside.phase !== 'walk' && inside.phase !== 'sit');
   T.hidden = state === 'title'; T.classList.toggle('off', busy); if (busy && touchUI.drive) document.body.classList.remove('driving'); else if (touchUI.drive) document.body.classList.add('driving');
   document.body.classList.toggle('playing', state === 'play');
   if (busy) { if (joy.id !== null || joy.x || joy.y) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on'); } return; }
@@ -4416,6 +4483,21 @@ function strokeNav(ctx, map, width) {
   ctx.restore();
 }
 
+// ============ 시작 안내 창 ============
+let guideOpen = false;
+function openGuide(force) {
+  let off = false; try { off = localStorage.getItem('neonseoul-guide-off') === '1'; } catch (e) {}
+  if (off && !force) return;
+  guideOpen = true; $('guide').hidden = false; $('guideNo').checked = off; for (const k in keys) keys[k] = false; mouseDown = false;
+  setTimeout(() => $('guideOk').focus({ preventScroll: true }), 30);
+}
+function closeGuide() {
+  if (!guideOpen) return; guideOpen = false; $('guide').hidden = true;
+  try { localStorage.setItem('neonseoul-guide-off', $('guideNo').checked ? '1' : '0'); } catch (e) {}
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); sfx('click');
+}
+$('guideOk').addEventListener('click', closeGuide);
+$('guide').addEventListener('pointerdown', (e) => e.stopPropagation());
 // ============ 휴대폰 (Backspace) ============
 let phoneOpen = false, phoneApp = null, phoneT = 0;
 function clockStr() { const m = Math.floor(((typeof dayTime === 'number' ? dayTime : 0.5) * 24 * 60)) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
@@ -4477,6 +4559,7 @@ function renderPhone() {
     phRow(body, '터치 조작', [['auto', '자동'], ['on', '켜기'], ['off', '끄기']], touchPref, (v) => setTouchMode(v));
     const r = phEl('div', 'row'); r.appendChild(phEl('span', '', '게임 저장')); const b = phEl('button', '', '저장하기'); b.type = 'button'; b.className = ''; b.style.cssText = 'border:0;background:#6a3df0;color:#fff;border-radius:8px;padding:5px 12px;font:inherit;cursor:pointer';
     b.addEventListener('click', () => { saveGame(); sfx('pickup'); b.textContent = '저장됨 ✓'; }); r.appendChild(b); body.appendChild(r);
+    { const r2 = phEl('div', 'row'); r2.appendChild(phEl('span', '', '조작 안내')); const b2 = phEl('button', '', '다시 보기'); b2.type = 'button'; b2.style.cssText = 'border:0;background:#6a3df0;color:#fff;border-radius:8px;padding:5px 12px;font:inherit;cursor:pointer'; b2.addEventListener('click', () => { togglePhone(false); openGuide(true); }); r2.appendChild(b2); body.appendChild(r2); }
     body.appendChild(phEl('p', 'done', 'Backspace 폰 · M 지도 · Tab 무기 · V 시점 · E 담 넘기 · Shift 부스트'));
   }
 }
@@ -7204,6 +7287,13 @@ function updateViewModel(dt, pc) {
   }
   V.g.position.y -= drop * 0.1 - jolt; V.g.position.z += rack * 0.04;
   V.g.rotation.set(V.kick * 0.25 + (player.punchT > 0 ? -0.6 : 0) - tilt * 0.3 + jolt * 1.5, -tilt * 0.25, tilt * 0.6 + rack * 0.08);
+  if (w.id === 'fist') {
+    const want = player.punchT > -0.18 ? 1 : 0; V.fistUp = (V.fistUp || 0) + (want - (V.fistUp || 0)) * Math.min(1, dt * (want ? 22 : 6));
+    const jab = player.punchT > 0 ? Math.sin((0.25 - player.punchT) / 0.25 * Math.PI) : 0;
+    V.g.position.set(0.22 + b - jab * 0.08, -0.78 + V.fistUp * 0.5 + jab * 0.04, -0.5 - jab * 0.28);
+    V.g.rotation.set(0.2 - jab * 0.3, 0.1, -0.15);
+    V.g.visible = V.fistUp > 0.02;
+  } else V.fistUp = 0;
 }
 // ---- 1인칭 운전석 (차 안에 붙어서 서스펜션을 따라 흔들린다)
 const EYE = {   // 차 기준 눈 위치 [x(왼쪽+), y, z(앞+)]
@@ -8773,7 +8863,7 @@ function updateBloom() {
 // 겹침 정리: 소품·나무·기둥이 건물·정류장·울타리·다른 물체와 겹치면 덜 중요한 쪽을 치운다
 {
   const all = new Set(); for (const a of GRID.values()) for (const b of a) all.add(b);
-  const rank = (b) => b.brk ? (b.brk.kind === 'tree' || b.brk.kind === 'light' ? 2 : b.brk.kind === 'fence' ? 3 : 1) : 4;   // 1 소품 < 2 나무·가로등 < 3 울타리 < 4 건물·정류장
+  const rank = (b) => b.brk ? (b.brk.kind === 'tree' || b.brk.kind === 'light' ? 2 : b.brk.kind === 'fence' || b.brk.kind === 'busstop' ? 3.5 : 1) : 4;   // 1 소품 < 2 나무·가로등 < 3 울타리 < 4 건물·정류장
   const ov = (a, b) => a.minx < b.maxx - 0.05 && a.maxx > b.minx + 0.05 && a.minz < b.maxz - 0.05 && a.maxz > b.minz + 0.05;
   const dead = new Set();
   for (const a of all) {
@@ -8879,6 +8969,7 @@ function startGame(cont) {
   }
   else say('다시 서울이다.');
   saveGame();
+  setTimeout(() => { if (state === 'play') openGuide(false); }, 700);
 }
 if (loadSave()) $('btnCont').hidden = false;
 const NICK_IDEAS = ['한강질주', '남산불주먹', '야간택시', '종로토끼', '강남고양이', '을지로라이더', '따릉이장인', '홍대네온', '광화문별', '반포다리'];
