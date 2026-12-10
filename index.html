@@ -164,8 +164,8 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 #phone{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:18px;width:300px;height:560px;max-height:calc(100% - 36px);z-index:60;background:#0b0b10;border:3px solid #2a2a33;border-radius:34px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.6),inset 0 0 0 2px #444;transform:translateY(0);transition:transform .25s ease,opacity .25s;font-family:"Do Hyeon",sans-serif;color:#f4f4f8;pointer-events:auto}
 #phone[hidden]{display:block!important;transform:translateY(120%);opacity:0;pointer-events:none}
 #phone .scr{position:relative;width:100%;height:100%;border-radius:26px;overflow:hidden;background:linear-gradient(160deg,#2b1055 0%,#7597de 55%,#ff8ac0 100%);display:flex;flex-direction:column}
-#phone .bar{display:flex;justify-content:space-between;align-items:center;padding:8px 18px 4px;font-size:14px;background:rgba(0,0,0,.18)}
-#phone .notch{position:absolute;left:50%;top:6px;width:70px;height:16px;margin-left:-35px;background:#0b0b10;border-radius:10px}
+#phone .bar{display:flex;justify-content:space-between;align-items:center;padding:6px 22px 4px;font-size:13px;background:rgba(0,0,0,.18)}
+#phone .notch{position:absolute;left:50%;top:6px;width:60px;height:14px;margin-left:-30px;background:#0b0b10;border-radius:10px}
 #phone .home{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px;padding:22px 14px;align-content:start}
 #phone .app{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font:inherit;font-size:13px;cursor:pointer;padding:0}
 #phone .app i{display:grid;place-items:center;width:56px;height:56px;border-radius:15px;font-style:normal;font-size:28px;box-shadow:0 3px 0 rgba(0,0,0,.35)}
@@ -437,7 +437,7 @@ body.touch #lockHint{display:none}
 </div>
 
 <div id="phone" hidden role="dialog" aria-label="휴대폰"><div class="scr"><div class="notch"></div>
-  <div class="bar"><span id="phClock">12:00</span><span id="phSig">LTE ▮▮▮ 🔋</span></div>
+  <div class="bar"><span id="phClock">12:00</span><span id="phSig">LTE 🔋</span></div>
   <div class="home" id="phHome">
     <button type="button" class="app" data-app="quest"><i style="background:#ffd23f">📋</i>퀘스트</button>
     <button type="button" class="app" data-app="map"><i style="background:#33d17a">🗺️</i>지도</button>
@@ -4070,27 +4070,27 @@ const nav = { pts: null, t: 0, key: '' };
 const inGrid = (x, z) => x > -HALF - 20 && x < MAX + HALF + 20 && z > -HALF - 20 && z < MAX + HALF + 20;
 function navTarget() { if (waypoint) return { x: waypoint.x, z: waypoint.z, wp: true }; const tg = missionTarget(); return tg; }
 function gridRoute(sx, sz, tx, tz) {
-  const id = (i, j) => j * (N + 1) + i, dist = new Int16Array((N + 1) * (N + 1)).fill(-1);
-  const gi = clamp(Math.round(tx / B), 0, N), gj = clamp(Math.round(tz / B), 0, N);
-  const q = [[gi, gj]]; dist[id(gi, gj)] = 0;
-  for (let h = 0; h < q.length; h++) { const [i, j] = q[h]; for (const n of neighbors({ i, j })) if (dist[id(n.i, n.j)] < 0) { dist[id(n.i, n.j)] = dist[id(i, j)] + 1; q.push([n.i, n.j]); } }
-  // 출발 교차로: 지금 블록의 네 모서리 중 (가는 거리 + 남은 거리)가 가장 짧은 곳
+  // 출발점·도착점을 가장 가까운 도로 위로 옮기고(snap), 그 도로 구간의 양 끝 교차로 중 전체 길이가 가장 짧은 조합을 고른다
+  const id = (i, j) => j * (N + 1) + i;
+  const snap = (x, z) => {
+    x = clamp(x, 0, N * B); z = clamp(z, 0, N * B);
+    const vx = Math.round(x / B) * B, hz = Math.round(z / B) * B;
+    if (Math.abs(x - vx) <= Math.abs(z - hz)) { const j0 = clamp(Math.floor(z / B), 0, N - 1); return { p: [vx, z], ends: [{ i: vx / B, j: j0 }, { i: vx / B, j: j0 + 1 }], v: true }; }
+    const i0 = clamp(Math.floor(x / B), 0, N - 1); return { p: [x, hz], ends: [{ i: i0, j: hz / B }, { i: i0 + 1, j: hz / B }], v: false };
+  };
+  const S0 = snap(sx, sz), T0 = snap(tx, tz);
+  const sameSeg = S0.v === T0.v && S0.ends[0].i === T0.ends[0].i && S0.ends[0].j === T0.ends[0].j;
+  if (sameSeg) return [S0.p, T0.p];
+  const bfs = (n0) => { const d = new Int16Array((N + 1) * (N + 1)).fill(-1), q = [n0]; d[id(n0.i, n0.j)] = 0; for (let h = 0; h < q.length; h++) for (const n of neighbors(q[h])) if (d[id(n.i, n.j)] < 0) { d[id(n.i, n.j)] = d[id(q[h].i, q[h].j)] + 1; q.push(n); } return d; };
   let best = null, bc = 1e9;
-  for (const i of [Math.floor(sx / B), Math.ceil(sx / B)]) for (const j of [Math.floor(sz / B), Math.ceil(sz / B)]) {
-    const ci = clamp(i, 0, N), cj = clamp(j, 0, N), c = Math.hypot(ci * B - sx, cj * B - sz) * 1.15 + dist[id(ci, cj)] * B;
-    if (c < bc) { bc = c; best = { i: ci, j: cj }; }
-  }
-  const path = [best]; let cur = best, dir = null;
-  for (let k = 0; k < 60 && dist[id(cur.i, cur.j)] > 0; k++) {
-    const d0 = dist[id(cur.i, cur.j)], ns = neighbors(cur).filter(n => dist[id(n.i, n.j)] === d0 - 1);
-    let nx = ns[0]; if (dir) for (const n of ns) if (n.i - cur.i === dir[0] && n.j - cur.j === dir[1]) nx = n;
+  for (const e of T0.ends) { const d = bfs(e), ce = Math.hypot(e.i * B - T0.p[0], e.j * B - T0.p[1]); for (const a of S0.ends) { const c = Math.hypot(a.i * B - S0.p[0], a.j * B - S0.p[1]) + d[id(a.i, a.j)] * B + ce; if (c < bc) { bc = c; best = { a, d }; } } }
+  const { a, d } = best, path = [a]; let cur = a, dir = S0.v ? [0, Math.sign(a.j * B - S0.p[1])] : [Math.sign(a.i * B - S0.p[0]), 0];
+  for (let k = 0; k < 60 && d[id(cur.i, cur.j)] > 0; k++) {
+    const d0 = d[id(cur.i, cur.j)], ns = neighbors(cur).filter(n => d[id(n.i, n.j)] === d0 - 1);
+    let nx = ns[0]; for (const n of ns) if (n.i - cur.i === dir[0] && n.j - cur.j === dir[1]) nx = n;   // 같은 거리면 직진
     dir = [nx.i - cur.i, nx.j - cur.j]; path.push(nx); cur = nx;
   }
-  const pts = path.map(n => [n.i * B, n.j * B]);
-  const onSeg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2; return t > 0 && t < 1 && Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]) < HALF + 4; };
-  if (pts.length > 1 && onSeg([sx, sz], pts[0], pts[1])) pts.shift();   // 이미 그 길 위에 있으면 뒤로 돌아가지 않는다
-  if (pts.length > 1 && onSeg([tx, tz], pts[pts.length - 2], pts[pts.length - 1])) pts.pop();
-  return pts;
+  return [S0.p, ...path.map(n => [n.i * B, n.j * B]), T0.p];
 }
 function updateNav(dt) {
   nav.t -= dt;
