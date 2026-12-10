@@ -822,9 +822,11 @@ let PIX = 1, composer = null, bloomPass = null;
 let pixPref = 0; try { pixPref = +localStorage.getItem('neonseoul-pix2') || 0; } catch (e) {}
 function resize() {
   const w = innerWidth, h = innerHeight;
-  PIX = pixPref || (Math.min(w, h) < 520 ? 2 : 1);
-  renderer.setSize(Math.ceil(w / PIX), Math.ceil(h / PIX), false);
-  if (composer) { composer.setSize(Math.ceil(w / PIX), Math.ceil(h / PIX)); bloomPass.resolution.set(Math.ceil(w / PIX / 2), Math.ceil(h / PIX / 2)); }
+  PIX = pixPref || 1;
+  const dpr = PIX === 1 ? Math.min(1.5, window.devicePixelRatio || 1) : 1;   // 고해상도 화면에선 더 촘촘하게
+  const rw = Math.ceil(w / PIX * dpr), rh = Math.ceil(h / PIX * dpr);
+  renderer.setSize(rw, rh, false);
+  if (composer) { composer.setSize(rw, rh); bloomPass.resolution.set(Math.ceil(rw / 2), Math.ceil(rh / 2)); }
   canvas.classList.toggle('smooth', PIX < 3);
   const sc = $('scan'); if (sc) sc.hidden = PIX < 3;
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -834,17 +836,29 @@ addEventListener('resize', resize); resize();
 const hemiLight = new THREE.HemisphereLight(0xffd0e4, 0x3b2a66, 0.95); scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xffb37a, 0.85);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+function placeSun(cx, cz) {   // 그림자 지도를 텍셀 단위로 맞춰 움직인다 (가장자리가 지글거리지 않게)
+  const L = Math.hypot(sunDir.x, sunDir.y, sunDir.z) || 1, dx = sunDir.x / L, dy = sunDir.y / L, dz = sunDir.z / L;
+  let rx = dz, rz = -dx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;   // 오른쪽 = 위(0,1,0) × 빛 방향
+  const ux = dy * rz, uy = dz * rx - dx * rz, uz = -dy * rx;                       // 위쪽 = 빛 방향 × 오른쪽
+  const tx = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x || 0.1;
+  const pr = Math.round((cx * rx + cz * rz) / tx) * tx, pu = Math.round((cx * ux + cz * uz) / tx) * tx, pd = cx * dx + cz * dz;
+  const px = rx * pr + ux * pu + dx * pd, py = uy * pu + dy * pd, pz = rz * pr + uz * pu + dz * pd;
+  sun.target.position.set(px, py, pz); sun.position.set(px + sunDir.x, py + sunDir.y, pz + sunDir.z);
+}
 // 빛 번짐 (네온·가로등·전조등이 은은하게 번진다). 스크립트를 못 받으면 없이 그린다
 try {
   if (THREE.EffectComposer && THREE.UnrealBloomPass && THREE.RenderPass) {
-    composer = new THREE.EffectComposer(renderer);
+    let rt;   // 블룸을 거쳐도 가장자리가 매끈하게 (WebGL2 멀티샘플)
+    if (renderer.capabilities && renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) { rt = new THREE.WebGLMultisampleRenderTarget(innerWidth, innerHeight, { format: THREE.RGBAFormat }); rt.samples = 4; }
+    composer = rt ? new THREE.EffectComposer(renderer, rt) : new THREE.EffectComposer(renderer);
     composer.addPass(new THREE.RenderPass(scene, camera));
     bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.78);
     composer.addPass(bloomPass);
   }
 } catch (e) { composer = null; bloomPass = null; }
+resize();
 Object.assign(sun.shadow.camera, { left: -85, right: 85, top: 85, bottom: -85, near: 1, far: 300 });
-sun.shadow.bias = -0.002;
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.radius = 2;
 scene.add(sun, sun.target);
 
 // ============ Materials ============
@@ -1769,25 +1783,41 @@ const propRng = mulberry32(555);
 
 // ============ Characters ============
 const PG = {
-  leg: box(0.3, 0.8, 0.3).translate(0, -0.4, 0), coat: box(0.84, 1.3, 0.52), band: box(0.88, 0.06, 0.56),
-  arm: box(0.24, 0.8, 0.26).translate(0, -0.36, 0), head: box(0.52, 0.5, 0.5), hair: box(0.56, 0.16, 0.54),
+  leg: box(0.3, 0.42, 0.3).translate(0, -0.2, 0), shin: box(0.28, 0.42, 0.28).translate(0, -0.2, 0), shoe: box(0.3, 0.12, 0.4),
+  coat: box(0.84, 1.3, 0.52), band: box(0.88, 0.06, 0.56),
+  arm: box(0.24, 0.4, 0.26).translate(0, -0.18, 0), fore: box(0.22, 0.4, 0.24).translate(0, -0.18, 0), hand: box(0.18, 0.14, 0.2),
+  head: box(0.52, 0.5, 0.5), hair: box(0.56, 0.16, 0.54),
   scarf: box(0.6, 0.16, 0.56), hood: box(0.6, 0.62, 0.12),
 };
-function makePerson(coat, pants, skin, hair, scarf, hood) {   // 롱패딩 차림
-  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
-  const legL = mk(PG.leg, M(pants), -0.19, 0.8, 0, inner), legR = mk(PG.leg, M(pants), 0.19, 0.8, 0, inner);
-  mk(PG.coat, M(coat), 0, 1.05, 0, inner);
-  for (let k = 0; k < 3; k++) mk(PG.band, M(shade(coat, -0.12)), 0, 0.6 + k * 0.42, 0, inner, false);
-  const armL = mk(PG.arm, M(coat), -0.54, 1.62, 0, inner), armR = mk(PG.arm, M(coat), 0.54, 1.62, 0, inner);
-  if (scarf) mk(PG.scarf, M(scarf), 0, 1.75, 0, inner, false);
-  mk(PG.head, M(skin), 0, 1.97, 0, inner); mk(PG.hair, M(hair), 0, 2.25, 0, inner);
-  if (hood) mk(PG.hood, M(coat), 0, 2.0, -0.3, inner, false);
+const PERSON_SCALE = 0.9;   // 사람 크기 (조금 작게)
+function makePerson(coat, pants, skin, hair, scarf, hood) {   // 롱패딩 차림 (허벅지·정강이, 위팔·아래팔이 따로 움직인다)
+  const g = new THREE.Group(), inner = new THREE.Group(), body = new THREE.Group(); g.add(inner); inner.add(body);
+  const legL = mk(PG.leg, M(pants), -0.19, 0.8, 0, body), legR = mk(PG.leg, M(pants), 0.19, 0.8, 0, body);
+  const shinL = mk(PG.shin, M(pants), 0, -0.4, 0, legL), shinR = mk(PG.shin, M(pants), 0, -0.4, 0, legR);
+  mk(PG.shoe, M('#1b1b20'), 0, -0.36, 0.05, shinL, false); mk(PG.shoe, M('#1b1b20'), 0, -0.36, 0.05, shinR, false);
+  mk(PG.coat, M(coat), 0, 1.05, 0, body);
+  for (let k = 0; k < 3; k++) mk(PG.band, M(shade(coat, -0.12)), 0, 0.6 + k * 0.42, 0, body, false);
+  const armL = mk(PG.arm, M(coat), -0.54, 1.62, 0, body), armR = mk(PG.arm, M(coat), 0.54, 1.62, 0, body);
+  const foreL = mk(PG.fore, M(coat), 0, -0.36, 0, armL), foreR = mk(PG.fore, M(coat), 0, -0.36, 0, armR);
+  mk(PG.hand, M(skin), 0, -0.42, 0, foreL, false); mk(PG.hand, M(skin), 0, -0.42, 0, foreR, false);
+  if (scarf) mk(PG.scarf, M(scarf), 0, 1.75, 0, body, false);
+  mk(PG.head, M(skin), 0, 1.97, 0, body); mk(PG.hair, M(hair), 0, 2.25, 0, body);
+  if (hood) mk(PG.hood, M(coat), 0, 2.0, -0.3, body, false);
+  g.scale.setScalar(PERSON_SCALE);
   scene.add(g);
-  return { g, inner, legL, legR, armL, armR };
+  return { g, inner, body, legL, legR, shinL, shinR, armL, armR, foreL, foreR };
 }
-function animPerson(p, phase, amt) {
-  const s = Math.sin(phase) * 0.9 * amt;
-  p.legL.rotation.x = s; p.legR.rotation.x = -s; p.armL.rotation.x = -s * 0.8; p.armR.rotation.x = s * 0.8;
+// 걸음: 다리를 앞뒤로 + 뒤로 차 올리는 무릎, 반대로 흔드는 팔 + 살짝 굽은 팔꿈치, 위아래로 들썩이는 몸, 뛸 땐 앞으로 기울인다
+function animPerson(p, phase, amt, run) {
+  const a = Math.min(1.3, amt || 0), s = Math.sin(phase), c = Math.cos(phase);
+  if (run === undefined) run = a > 1.05;
+  const L = run ? 0.95 : 0.6, A = run ? 0.85 : 0.45;
+  p.legL.rotation.x = s * L * a; p.legR.rotation.x = -s * L * a;
+  if (p.shinL) { const k = run ? 1.45 : 0.8; p.shinL.rotation.x = (Math.max(0, -c) * k + 0.05) * a; p.shinR.rotation.x = (Math.max(0, c) * k + 0.05) * a; }
+  p.armL.rotation.x = -s * A * a; p.armR.rotation.x = s * A * a;
+  p.armL.rotation.z = p.armR.rotation.z = 0;
+  if (p.foreL) { const e = run ? 1.1 : 0.3; p.foreL.rotation.x = -(0.12 + Math.max(0, s) * e) * a - (run ? 0.5 * a : 0); p.foreR.rotation.x = -(0.12 + Math.max(0, -s) * e) * a - (run ? 0.5 * a : 0); }
+  if (p.body) { p.body.position.y = (Math.abs(c) * (run ? 0.08 : 0.04) - (run ? 0.06 : 0.02)) * a; p.body.rotation.set((run ? 0.17 : 0.035) * a, s * (run ? 0.1 : 0.05) * a, 0); }
 }
 const SHIRTS = ['#1b1b22', '#1b1b22', '#2a2a33', '#f2f0ea', '#c9b79a', '#3b4a6b', '#7a2a3a'];
 const PANTS = ['#1d1d26', '#2b3d6b', '#3a3a44', '#5a4a3a'];
@@ -1857,6 +1887,54 @@ const ENGINE = {
 const geoCache = {};
 const G3 = (w, h, d) => geoCache[w + ',' + h + ',' + d] || (geoCache[w + ',' + h + ',' + d] = box(w, h, d));
 
+
+// ---- 차 경보기: 문 따다 걸리면 경적이 빵빵 울리고 깜빡인다
+function updateCarAlarms(dt) {
+  for (const c of cars) {
+    if (!(c.alarmT > 0)) continue;
+    c.alarmT -= dt; c.alarmBeep = (c.alarmBeep || 0) - dt;
+    if (c.alarmBeep <= 0) { c.alarmBeep = 0.55; const d = Math.hypot(c.pos.x - camT.x, c.pos.y - camT.z); hornBlip(c.type, 0.28, Math.max(0, 0.08 * (1 - d / 90))); scareNear(c.pos.x, c.pos.y, 12, 'startle'); }
+    if (c.parts && c.parts.tail) c.parts.tail.emissiveIntensity = Math.floor(gtime * 4) % 2 ? 2.5 : 0.4;
+    if (c.alarmT <= 0 || c.driver === 'player') { c.alarmT = 0; if (c.parts && c.parts.tail) c.parts.tail.emissiveIntensity = 1; }
+  }
+}
+// ---- 주차장 울타리 + 차단기 (서쪽 입구, 차가 오면 올라간다)
+const barriers = [];
+{
+  const post = M('#5d626b'), rail = M('#9aa0aa');
+  for (const bl of LAYOUT.blocks) {
+    if (bl.type !== 'lot' || bl.lm) continue;
+    const x0 = bl.x0 + 2.2, x1 = bl.x1 - 2.2, z0 = bl.z0 + 2.2, z1 = bl.z1 - 2.2, cz = (z0 + z1) / 2, GAP = 4.5;
+    const fence = (ax, az, bx, bz) => {   // 기둥 + 위아래 가로대 + 철망
+      const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 2.5)), ry = Math.atan2(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      for (let k = 0; k <= n; k++) mk(box(0.12, 1.3, 0.12), post, ax + (bx - ax) * k / n, 0.95, az + (bz - az) * k / n, scene, false);
+      for (const y of [0.55, 1.5]) { const r0 = mk(box(0.06, 0.06, len), rail, mx, y, mz, scene, false); r0.rotation.y = ry; }
+      const mesh = mk(box(0.02, 0.9, len), new THREE.MeshLambertMaterial({ color: 0x8a90a0, transparent: true, opacity: 0.35 }), mx, 1.02, mz, scene, false); mesh.rotation.y = ry;
+      addBox(Math.min(ax, bx) - 0.1, Math.min(az, bz) - 0.1, Math.max(ax, bx) + 0.1, Math.max(az, bz) + 0.1, 'fence');
+    };
+    fence(x0, z0, x1, z0); fence(x0, z1, x1, z1); fence(x1, z0, x1, z1);
+    fence(x0, z0, x0, cz - GAP); fence(x0, cz + GAP, x0, z1);
+    // 차단기: 노란 경비실 + 빨강·흰 줄무늬 막대
+    mk(box(1.6, 2.4, 1.6), M('#e8e1d4'), x0 + 1.2, 1.5, cz - GAP - 1.2); mk(box(1.8, 0.2, 1.8), M('#3b7dd8'), x0 + 1.2, 2.8, cz - GAP - 1.2);
+    mk(box(0.05, 0.6, 1.0), E('#9fd8ff', 0.4), x0 + 0.38, 1.8, cz - GAP - 1.2, scene, false);
+    addBox(x0 + 0.4, cz - GAP - 2, x0 + 2, cz - GAP - 0.4, 'bld');
+    mk(box(0.4, 1.1, 0.4), M('#ffd23f'), x0, 0.85, cz - GAP + 0.2);
+    const piv = new THREE.Group(); piv.position.set(x0, 1.3, cz - GAP + 0.2); scene.add(piv);
+    for (let k = 0; k < 6; k++) mk(box(0.12, 0.12, GAP * 2 / 6), M(k % 2 ? '#f4f4f4' : '#e84a5f'), 0, 0, 0.3 + (k + 0.5) * GAP * 2 / 6 - 0.3, piv, false);
+    mk(box(0.2, 0.2, 0.2), E('#ff2a4a', 0.8), 0, 0.15, 0, piv, false);
+    barriers.push({ piv, x: x0, z: cz, open: 0 });
+  }
+}
+function updateBarriers(dt) {
+  for (const b of barriers) {
+    if (Math.abs(b.x - camT.x) > 160 || Math.abs(b.z - camT.z) > 160) continue;
+    let want = 0;
+    for (const c of cars) if (c.alive && !c.parked && Math.abs(c.pos.x - b.x) < 9 && Math.abs(c.pos.y - b.z) < 6) { want = 1; break; }
+    if (player.inCar && Math.abs(player.inCar.pos.x - b.x) < 10 && Math.abs(player.inCar.pos.y - b.z) < 7) want = 1;
+    b.open += (want - b.open) * Math.min(1, dt * 3);
+    b.piv.rotation.x = -b.open * 1.45;
+  }
+}
 // ---- 차 세부: 번호판, 범퍼, 그릴, 사이드미러, 문 틈·손잡이, 휠 아치
 const plateTex = (() => {
   const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d');
@@ -2082,7 +2160,7 @@ function makeCarMesh(type, color) {
     const rd = makePerson('#2a2a33', '#1d1d26', choice(SKINS), '#1b1210');
     scene.remove(rd.g); rd.g.position.set(0, 0.05, -0.15); ch.add(rd.g);
     rd.legL.rotation.x = rd.legR.rotation.x = -1.2; rd.armL.rotation.x = rd.armR.rotation.x = -1.1;
-    mk(G3(0.6, 0.36, 0.6), M('#f4f4f4'), 0, 2.28, 0, rd.inner, false);   // 헬멧
+    mk(G3(0.6, 0.36, 0.6), M('#f4f4f4'), 0, 2.28, 0, rd.body, false);   // 헬멧
     parts.rider = rd;
   } else if (type === 'suv' || type === 'hatch') {
     const body = M(color), big = type === 'suv';
@@ -2449,7 +2527,7 @@ const player = {
   mesh: makePerson('#1b1b22', '#2b3d6b', '#e8b98e', '#1b1210', '#ff3ea5', true), moving: 0,
 };
 // player shirt print
-mk(box(0.86, 0.08, 0.54), E('#2de2e6', 0.8), 0, 1.0, 0, player.mesh.inner, false);
+mk(box(0.86, 0.08, 0.54), E('#2de2e6', 0.8), 0, 1.0, 0, player.mesh.body, false);
 
 const peds = [];
 const bullets = [];
@@ -2913,6 +2991,9 @@ function sfx(k) {
   else if (k === 'sniper') { noise(0.4, 0.9, 1800); tone('square', 180, 40, 0.25, 0.3); }
   else if (k === 'rocket') { noise(0.6, 0.6, 900); tone('sawtooth', 120, 400, 0.5, 0.12); }
   else if (k === 'whoosh') noise(0.7, 0.6, 1200);
+  else if (k === 'casing') { tone('triangle', 3600, 3300, 0.05, 0.04); setTimeout(() => AC && tone('triangle', 3300, 3000, 0.04, 0.025), 90); }
+  else if (k === 'magDrop') { tone('square', 420, 300, 0.06, 0.06); noise(0.05, 0.08, 1800); }
+  else if (k === 'reload') { tone('square', 900, 1300, 0.04, 0.07); setTimeout(() => AC && tone('square', 1400, 900, 0.05, 0.07), 110); }
   else if (k === 'spray') noise(0.08, 0.12, 6000);
   else if (k === 'clang') { tone('square', 420, 140, 0.25, 0.12); noise(0.15, 0.3, 2600); }
   else if (k === 'thump') { noise(0.35, 0.6, 500); tone('sine', 90, 35, 0.3, 0.35); }
@@ -4203,17 +4284,17 @@ function updateWeaponSpots() {
 
 // 손에 든 무기 모델 (오른팔 끝에 붙음, 팔 방향 = -y)
 const heldMeshes = {
-  bat: mk(box(0.16, 1.3, 0.16), M('#c8a46a'), 0, -1.25, 0.05, player.mesh.armR, false),
-  pistol: mk(box(0.13, 0.48, 0.18), M('#15151a'), 0, -0.9, 0.06, player.mesh.armR, false),
-  smg: mk(box(0.15, 0.8, 0.22), M('#1d1d24'), 0, -1.0, 0.06, player.mesh.armR, false),
-  shotgun: mk(box(0.13, 1.25, 0.17), M('#3a2a20'), 0, -1.15, 0.06, player.mesh.armR, false),
-  taser: mk(box(0.13, 0.32, 0.2), M('#ffd23f'), 0, -0.85, 0.06, player.mesh.armR, false),
-  rifle: mk(box(0.14, 1.15, 0.22), M('#3a3f2a'), 0, -1.1, 0.06, player.mesh.armR, false),
-  sniper: mk(box(0.12, 1.55, 0.16), M('#2a2a33'), 0, -1.25, 0.06, player.mesh.armR, false),
-  grenade: mk(box(0.26, 0.3, 0.26), M('#3f6b3a'), 0, -0.85, 0.05, player.mesh.armR, false),
-  molotov: mk(box(0.18, 0.45, 0.18), E('#3f8f5a', 0.3), 0, -0.9, 0.05, player.mesh.armR, false),
-  rocket: mk(box(0.26, 1.5, 0.26), M('#4a5a3a'), 0, -0.85, 0.12, player.mesh.armR, false),
-  extinguisher: mk(box(0.3, 0.62, 0.3), M('#d63a2f'), 0, -0.85, 0.06, player.mesh.armR, false),
+  bat: mk(box(0.16, 1.3, 0.16), M('#c8a46a'), 0, -0.89, 0.05, player.mesh.foreR, false),
+  pistol: mk(box(0.13, 0.48, 0.18), M('#15151a'), 0, -0.54, 0.06, player.mesh.foreR, false),
+  smg: mk(box(0.15, 0.8, 0.22), M('#1d1d24'), 0, -0.64, 0.06, player.mesh.foreR, false),
+  shotgun: mk(box(0.13, 1.25, 0.17), M('#3a2a20'), 0, -0.79, 0.06, player.mesh.foreR, false),
+  taser: mk(box(0.13, 0.32, 0.2), M('#ffd23f'), 0, -0.49, 0.06, player.mesh.foreR, false),
+  rifle: mk(box(0.14, 1.15, 0.22), M('#3a3f2a'), 0, -0.74, 0.06, player.mesh.foreR, false),
+  sniper: mk(box(0.12, 1.55, 0.16), M('#2a2a33'), 0, -0.89, 0.06, player.mesh.foreR, false),
+  grenade: mk(box(0.26, 0.3, 0.26), M('#3f6b3a'), 0, -0.49, 0.05, player.mesh.foreR, false),
+  molotov: mk(box(0.18, 0.45, 0.18), E('#3f8f5a', 0.3), 0, -0.54, 0.05, player.mesh.foreR, false),
+  rocket: mk(box(0.26, 1.5, 0.26), M('#4a5a3a'), 0, -0.49, 0.12, player.mesh.foreR, false),
+  extinguisher: mk(box(0.3, 0.62, 0.3), M('#d63a2f'), 0, -0.49, 0.06, player.mesh.foreR, false),
 };
 mk(box(0.1, 0.4, 0.1), M('#15151a'), 0, 0.25, 0.14, heldMeshes.sniper, false);   // 조준경
 mk(box(0.12, 0.14, 0.12), E('#ff8c42', 1.5), 0, -0.28, 0, heldMeshes.molotov, false);   // 불붙은 심지
@@ -4277,6 +4358,85 @@ function wheelKey(e) {   // 휠이 열려 있을 때의 키 처리. true면 게�
   return true;
 }
 
+
+// ---- 탄창·재장전·탄피 (총을 쏘면 탄피가 튀고, 탄창이 비면 빈 탄창을 떨어뜨리고 갈아 끼운다)
+const MAG = { pistol: 12, smg: 30, rifle: 30, sniper: 5, shotgun: 6 };
+const RELOAD = { pistol: 1.1, smg: 1.6, rifle: 1.8, sniper: 2.2, shotgun: 2.1 };
+const TWO_HAND = new Set(['smg', 'rifle', 'sniper', 'shotgun', 'rocket', 'extinguisher']);
+const gunBits = [];
+const CASING_G = box(0.05, 0.05, 0.13), SHELL_G = box(0.08, 0.08, 0.2), MAG_G = box(0.1, 0.28, 0.16);
+function handPos(ang, fwd = 0.75, side = 0.43, y = 1.35) {   // 오른손 앞 총 위치 (월드)
+  const rx = Math.cos(ang), rz = -Math.sin(ang);
+  return [player.pos.x + Math.sin(ang) * fwd + rx * side * PERSON_SCALE, groundY(player.pos.x, player.pos.y) + y * PERSON_SCALE, player.pos.y + Math.cos(ang) * fwd + rz * side * PERSON_SCALE];
+}
+function addBit(geo, mat, p, v, life, spin) {
+  if (gunBits.length > 70) { const o = gunBits.shift(); scene.remove(o.m); }
+  const m = new THREE.Mesh(geo, mat); m.position.set(p[0], p[1], p[2]); m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3)); m.castShadow = false; scene.add(m);
+  gunBits.push({ m, vx: v[0], vy: v[1], vz: v[2], life, spin, rest: false });
+}
+function ejectCasing(ang, shell) {
+  if (player.inCar) return;
+  const p = handPos(ang, 0.55, 0.5, 1.45), rx = Math.cos(ang), rz = -Math.sin(ang);
+  addBit(shell ? SHELL_G : CASING_G, shell ? M('#c0392b') : E('#d4a64a', 0.25), p, [rx * rnd(1.8, 3) - Math.sin(ang) * 0.6, rnd(2.2, 3.4), rz * rnd(1.8, 3) - Math.cos(ang) * 0.6], 7, 14);
+  if (Math.random() < 0.6) setTimeout(() => AC && sfxAt('casing', p[0], p[2], 0.5, 25), 420 + Math.random() * 200);
+}
+function startReload(w) {
+  if (!w || !MAG[w.id] || player.reloadT > 0 || player.inCar) return;
+  if (w.inMag === undefined) w.inMag = Math.min(MAG[w.id], w.ammo);
+  if (w.inMag >= MAG[w.id] || w.ammo <= w.inMag) return;
+  player.reloadT = RELOAD[w.id]; player.reloadW = w; sfx('click');
+  if (w.id !== 'shotgun') {   // 빈 탄창이 바닥으로 떨어진다
+    const p = handPos(player.h, 0.45, 0.35, 1.15);
+    addBit(MAG_G, M('#2a2a30'), p, [rnd(-0.4, 0.4), -0.5, rnd(-0.4, 0.4)], 14, 3);
+    setTimeout(() => AC && sfxAt('magDrop', p[0], p[2], 0.8, 30), 330);
+  }
+}
+function updateGunFx(dt) {
+  player.recoil = Math.max(0, (player.recoil || 0) - dt * 7);
+  if (player.reloadT > 0) {
+    const w = player.reloadW;
+    if (!w || weapon() !== w || player.inCar || player.swim) { player.reloadT = 0; player.reloadW = null; }
+    else {
+      const t0 = player.reloadT; player.reloadT -= dt;
+      if (w.id === 'shotgun' && Math.floor(t0 / 0.35) !== Math.floor(player.reloadT / 0.35)) sfx('click');   // 한 발씩 밀어 넣는다
+      if (player.reloadT <= 0) { w.inMag = Math.min(MAG[w.id], w.ammo); player.reloadT = 0; player.reloadW = null; sfx('reload'); }
+    }
+  }
+  if (state === 'play' && !player.inCar && !player.seat && !inside.on && took('KeyR')) startReload(weapon());
+  for (let n = gunBits.length - 1; n >= 0; n--) {
+    const b = gunBits[n]; b.life -= dt;
+    if (b.life <= 0) { scene.remove(b.m); gunBits.splice(n, 1); continue; }
+    if (b.rest) continue;
+    b.vy -= 16 * dt; b.m.position.x += b.vx * dt; b.m.position.y += b.vy * dt; b.m.position.z += b.vz * dt;
+    b.m.rotation.x += b.spin * dt; b.m.rotation.z += b.spin * 0.7 * dt;
+    const gy = groundY(b.m.position.x, b.m.position.z) + 0.04;
+    if (b.m.position.y < gy) {
+      b.m.position.y = gy;
+      if (Math.abs(b.vy) < 1.2) { b.rest = true; b.m.rotation.x = Math.PI / 2; b.m.rotation.z = 0; }
+      else { b.vy = -b.vy * 0.35; b.vx *= 0.5; b.vz *= 0.5; b.spin *= 0.5; }
+    }
+  }
+}
+function gunPose(pm) {   // 총 쥐는 자세: 두 손 파지, 반동, 재장전
+  const w = weapon(), k = player.recoil || 0;
+  if (player.punchT > 0) { pm.armR.rotation.x = player.swing === 'bat' ? -2.6 + (0.25 - player.punchT) * 8 : -1.6; if (pm.foreR) pm.foreR.rotation.x = player.swing === 'bat' ? -0.3 : -0.15; return; }
+  if (w.melee) return;
+  if (player.reloadT > 0 && MAG[w.id]) {
+    const r = player.reloadT / RELOAD[w.id];
+    pm.armR.rotation.x = -1.0; pm.armR.rotation.z = 0.25; if (pm.foreR) pm.foreR.rotation.x = -0.7;
+    pm.armL.rotation.x = r > 0.55 ? -0.35 : -0.9 + Math.sin(r * 14) * 0.12; pm.armL.rotation.z = r > 0.55 ? 0.1 : 0.6; if (pm.foreL) pm.foreL.rotation.x = r > 0.55 ? -0.2 : -1.1;
+    if (pm.body) pm.body.rotation.x += 0.08;
+    return;
+  }
+  const aiming = gtime - mouseT <= 2.5 || player.shootCD > -0.4 || k > 0.05;
+  if (!aiming) return;
+  const two = TWO_HAND.has(w.id);
+  pm.armR.rotation.x = -1.5 - k * (two ? 0.18 : 0.38); pm.armR.rotation.z = two ? 0.08 : -0.1; if (pm.foreR) pm.foreR.rotation.x = two ? -0.1 : 0;
+  if (two || w.id === 'pistol' || w.id === 'taser') {
+    pm.armL.rotation.x = two ? -1.3 - k * 0.12 : -1.42 - k * 0.3; pm.armL.rotation.z = two ? 0.55 : 0.6; if (pm.foreL) pm.foreL.rotation.x = two ? -0.45 : -0.08;
+  }
+  if (pm.body) { pm.body.rotation.x = -0.07 * k + (two ? 0.04 : 0); pm.body.rotation.y = two ? 0.22 : 0.05; }
+}
 // ---- 공격
 let weapFlashT = 0;
 function meleeHit(w) {
@@ -4304,12 +4464,21 @@ function useWeapon() {
   const ox = player.pos.x + Math.sin(ang) * 0.9, oz = player.pos.y + Math.cos(ang) * 0.9;
   player.shootCD = w.cd;
   if (w.kind === 'spray') { w.ammo = Math.max(0, w.ammo - 1); sprayExtinguisher(ang); return; }
+  if (MAG[w.id]) {
+    if (w.inMag === undefined) w.inMag = Math.min(MAG[w.id], w.ammo);
+    if (player.reloadT > 0) { player.shootCD = 0.05; return; }
+    if (w.inMag <= 0) { startReload(w); return; }
+    w.inMag--;
+  }
   w.ammo--;
   if (w.kind === 'taser') { fireBullet(ox, oz, ang, 'player', 0, 0.17, 70, 0, 'taser'); sfx('taser'); return; }
   if (w.kind === 'throw') { throwItem(w.id, ang); sfx('swing'); return; }
   if (w.kind === 'rocket') { fireRocket(ox, oz, ang); sfx('rocket'); crime(1); return; }
   for (let k = 0; k < w.pellets; k++) fireBullet(ox, oz, ang + rnd(-w.spread, w.spread), 'player', w.dmg, w.life * rnd(0.85, 1), w.speed || 95, w.pierce || 0);
   netShot(ox, oz, ang, w.id, w.pellets);
+  player.recoil = Math.min(1.6, (player.recoil || 0) + (w.id === 'sniper' ? 1.5 : w.id === 'shotgun' ? 1.3 : w.id === 'smg' ? 0.45 : w.id === 'rifle' ? 0.6 : 0.9));
+  ejectCasing(ang, w.id === 'shotgun');
+  if (MAG[w.id] && w.inMag <= 0 && w.ammo > 0) setTimeout(() => startReload(w), 160);
   sfx(w.id === 'shotgun' ? 'shotgun' : w.id === 'sniper' ? 'sniper' : w.id === 'rifle' ? 'rifle' : 'shot');
   if (w.id === 'shotgun' || w.id === 'sniper') shake = Math.min(1, shake + 0.35);
   puff('spark', player.pos.x + Math.sin(ang) * 1.3, 1.5, player.pos.y + Math.cos(ang) * 1.3, w.pellets > 1 ? 5 : 2, 1, 1, 0.3, 0.12);
@@ -4323,22 +4492,22 @@ const cops = [];
 function makeCop(kind) {
   if (kind === 'swat') {   // 경찰 특공대: 검은 전투복·헬멧·방탄조끼·기관단총
     const m = makePerson('#1b1b22', '#1b1b22', choice(SKINS), '#111114');
-    mk(box(0.95, 0.75, 0.62), M('#2a2d33'), 0, 1.35, 0, m.inner, false);
-    mk(box(0.7, 0.4, 0.7), M('#15151a'), 0, 2.3, 0, m.inner, false); mk(box(0.6, 0.14, 0.1), E('#2de2e6', 0.25), 0, 2.08, 0.34, m.inner, false);
+    mk(box(0.95, 0.75, 0.62), M('#2a2d33'), 0, 1.35, 0, m.body, false);
+    mk(box(0.7, 0.4, 0.7), M('#15151a'), 0, 2.3, 0, m.body, false); mk(box(0.6, 0.14, 0.1), E('#2de2e6', 0.25), 0, 2.08, 0.34, m.body, false);
     mk(box(0.12, 0.2, 0.7), M('#0c0c10'), 0, -0.95, 0.25, m.armR, false);
     return m;
   }
   if (kind === 'army') {   // 군인: 얼룩무늬 전투복·철모·소총
     const m = makePerson('#556b3a', '#4a5a32', choice(SKINS), '#1b1210');
-    for (const [x, y, z] of [[-0.25, 1.2, 0.3], [0.2, 1.5, 0.3], [0.1, 0.9, 0.3], [-0.2, 0.6, 0.3]]) mk(box(0.25, 0.2, 0.05), M('#3b4a28'), x, y, z, m.inner, false);
-    mk(box(0.72, 0.32, 0.72), M('#4a5a32'), 0, 2.32, 0, m.inner, false); mk(box(0.82, 0.08, 0.82), M('#4a5a32'), 0, 2.18, 0, m.inner, false);
+    for (const [x, y, z] of [[-0.25, 1.2, 0.3], [0.2, 1.5, 0.3], [0.1, 0.9, 0.3], [-0.2, 0.6, 0.3]]) mk(box(0.25, 0.2, 0.05), M('#3b4a28'), x, y, z, m.body, false);
+    mk(box(0.72, 0.32, 0.72), M('#4a5a32'), 0, 2.32, 0, m.body, false); mk(box(0.82, 0.08, 0.82), M('#4a5a32'), 0, 2.18, 0, m.body, false);
     mk(box(0.1, 0.16, 1.0), M('#1b1b17'), 0, -0.95, 0.38, m.armR, false);
     return m;
   }
   const m = makePerson('#1e3a8a', '#1d1d26', choice(SKINS), '#11163a');
-  mk(box(0.9, 0.55, 0.58), E('#d8ff3a', 0.35), 0, 1.4, 0, m.inner, false);     // 형광 조끼
-  mk(box(0.62, 0.16, 0.62), M('#11163a'), 0, 2.4, 0, m.inner, false);            // 모자
-  mk(box(0.6, 0.06, 0.32), M('#11163a'), 0, 2.33, 0.4, m.inner, false);          // 모자 챙
+  mk(box(0.9, 0.55, 0.58), E('#d8ff3a', 0.35), 0, 1.4, 0, m.body, false);     // 형광 조끼
+  mk(box(0.62, 0.16, 0.62), M('#11163a'), 0, 2.4, 0, m.body, false);            // 모자
+  mk(box(0.6, 0.06, 0.32), M('#11163a'), 0, 2.33, 0.4, m.body, false);          // 모자 챙
   mk(box(0.13, 0.46, 0.18), M('#15151a'), 0, -0.9, 0.06, m.armR, false);        // 권총
   return m;
 }
@@ -4703,9 +4872,9 @@ function fireDrive(c, dt) {
 }
 function makeFirefighter() {
   const m = makePerson('#c46a1e', '#2a2a33', choice(SKINS), '#1b1210');
-  for (const y of [0.75, 1.3]) mk(box(0.9, 0.08, 0.58), E('#d8ff3a', 0.6), 0, y, 0, m.inner, false);
-  mk(box(0.64, 0.3, 0.64), M('#ffcc2e'), 0, 2.35, 0, m.inner, false);
-  mk(box(0.7, 0.06, 0.75), M('#ffcc2e'), 0, 2.22, -0.05, m.inner, false);
+  for (const y of [0.75, 1.3]) mk(box(0.9, 0.08, 0.58), E('#d8ff3a', 0.6), 0, y, 0, m.body, false);
+  mk(box(0.64, 0.3, 0.64), M('#ffcc2e'), 0, 2.35, 0, m.body, false);
+  mk(box(0.7, 0.06, 0.75), M('#ffcc2e'), 0, 2.22, -0.05, m.body, false);
   mk(box(0.14, 0.7, 0.14), M('#2a2a33'), 0, -1.0, 0.05, m.armR, false);   // 소방 호스 노즐
   return m;
 }
@@ -5010,12 +5179,23 @@ function updateCarAction(dt) {
   if (a.type === 'enter') {
     if (a.phase === 'walk') {   // 운전석 문 앞으로 걸어간다
       const dx = sx - player.pos.x, dz = sz - player.pos.y, d = Math.hypot(dx, dz);
-      if (d < 0.3 || a.t > 1.6) { player.pos.set(sx, sz); next('open'); }
+      if (d < 0.3 || a.t > 1.6) { player.pos.set(sx, sz); next(c.locked && !c.driver ? 'pick' : 'open'); }
       else {
         const sp = Math.min(d / dt, 7.5);
         player.pos.x += dx / d * sp * dt; player.pos.y += dz / d * sp * dt; player.h = Math.atan2(dx, dz);
         player.phase += dt * 13; animPerson(pm, player.phase, 1);
       }
+    } else if (a.phase === 'pick') {   // 잠긴 문을 딴다: 쪼그려 앉아 철사로 자물쇠를 만진다
+      player.pos.set(sx, sz); player.h = Math.atan2(ex - sx, ez - sz);
+      const T = c.big ? 4.2 : 3.2, k = Math.min(1, a.t / T);
+      animPerson(pm, 0, 0);
+      if (pm.body) { pm.body.position.y = -0.32; pm.body.rotation.x = 0.25; }
+      pm.legL.rotation.x = -1.1; pm.legR.rotation.x = -0.3; if (pm.shinL) { pm.shinL.rotation.x = 1.9; pm.shinR.rotation.x = 1.3; }
+      pm.armR.rotation.x = -1.25 + Math.sin(a.t * 22) * 0.06; pm.armL.rotation.x = -1.05; pm.armL.rotation.z = 0.35; if (pm.foreR) { pm.foreR.rotation.x = -0.5 + Math.sin(a.t * 17) * 0.15; pm.foreL.rotation.x = -0.6; }
+      a.clk = (a.clk || 0) - dt; if (a.clk <= 0) { a.clk = rnd(0.25, 0.5); sfx('click'); }
+      setText(hud.hint, 'hint', `문 따는 중… ${Math.round(k * 100)}%  (움직이면 그만둔다)`);
+      if (!a.alarmChecked && k > 0.4) { a.alarmChecked = true; if (Math.random() < 0.3) { c.alarmT = 10; say('삐뽀삐뽀! 차 경보기가 울린다!'); if (policeNear(70)) crime(1); } }
+      if (k >= 1) { c.locked = false; sfx('clang'); if (pm.body) pm.body.position.y = 0; say('찰칵! 문이 열렸다.'); next('open'); }
     } else if (a.phase === 'open') {   // 문을 연다
       player.pos.set(sx, sz); player.h = Math.atan2(ex - sx, ez - sz);
       D.amt = Math.min(1, a.t / 0.22); animPerson(pm, 0, 0); pm.armL.rotation.x = -1.3 * D.amt;
@@ -5142,6 +5322,7 @@ function updatePlayerFoot(dt, ix, iz, run) {
     ix = Math.sin(player.h) * f; iz = Math.cos(player.h) * f;
   }
   const len = Math.hypot(ix, iz);
+  player.running = !!run && !player.swim;
   const sp = (player.swim ? (run ? 4.4 : 2.8) : (run ? 9 : 5.2) * (player.buffs.speed ? 1.35 : 1)) * (cheat.fast ? 1.8 : 1);
   if (len > 0.1) {
     const nx = ix / Math.max(1, len), nz = iz / Math.max(1, len);
@@ -5187,14 +5368,13 @@ function updatePlayerFoot(dt, ix, iz, run) {
     return;
   }
   pm.g.position.set(player.pos.x, groundY(player.pos.x, player.pos.y), player.pos.y); pm.g.rotation.y = player.h;
-  animPerson(pm, player.phase, player.moving);
-  if (player.punchT > 0) pm.armR.rotation.x = player.swing === 'bat' ? -2.6 + (0.25 - player.punchT) * 8 : -1.6;
-  else if (!weapon().melee && (gtime - mouseT <= 2.5 || player.shootCD > -0.4)) pm.armR.rotation.x = -1.45;
+  animPerson(pm, player.phase, player.moving, player.running && player.moving > 0.5);
+  gunPose(pm);
   // hints
   let near = false;
   for (const c of cars) if (c.alive && c.burnT <= 0 && Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y) < 4.2) { near = c; break; }
   const sh = nearShop(), lmg = !sh && nearLandmarkGate(), cat = !sh && !lmg && nearestCat(1.7), bld = !sh && !lmg && !near && !cat && buildingAhead();
-  setText(hud.hint, 'hint', sh ? `E: ${sh.title} 들어가기` : lmg ? `E: ${lmg.label} 들어가서 구경하기` : cat ? 'E: 고양이 쓰다듬기' : near ? (isTouch ? '탑승 버튼: 차 타기' : 'E: 차 타기') : bld ? `E: ${bld.label} 들어가기` : '');
+  setText(hud.hint, 'hint', sh ? `E: ${sh.title} 들어가기` : lmg ? `E: ${lmg.label} 들어가서 구경하기` : cat ? 'E: 고양이 쓰다듬기' : near ? (near.locked && !near.driver ? (isTouch ? '탑승 버튼: 잠긴 문 따기' : 'E: 잠긴 문 따기') : isTouch ? '탑승 버튼: 차 타기' : 'E: 차 타기') : bld ? `E: ${bld.label} 들어가기` : '');
 }
 
 // ============ Peds ============
@@ -5208,6 +5388,7 @@ function koPed(p, dx, dz, force, byPlayer) {
   if (byPlayer) {
     if (p.criminal) { p.criminal = false; say('소동을 부리던 사람을 제압했다! 경찰이 고맙다고 고개를 숙인다.'); endCrimeEvent(); }
     else crime(1);
+    if (Math.random() < 0.55) addPickup(p.pos.x + rnd(-1, 1), p.pos.y + rnd(-1, 1), Math.round(rnd(100, 1000) / 10) * 10, 'wallet', 30);   // 지갑 (₩1,000 이하)
   }
 }
 // ---- 가끔 시민이 소동을 일으키고, 경찰이 와서 잡아간다
@@ -5895,7 +6076,10 @@ function updateViewModel(dt, pc) {
   V.kick = Math.max(0, V.kick - dt * 6); V.bob += dt * (player.moving > 0.2 ? 9 : 2);
   const b = player.moving > 0.2 ? Math.sin(V.bob) * 0.015 : Math.sin(V.bob) * 0.004;
   V.g.position.set(0.26 + b, -0.24 + Math.abs(b) - V.kick * 0.03, -0.55 + V.kick * 0.08);
-  V.g.rotation.set(V.kick * 0.25 + (player.punchT > 0 ? -0.6 : 0), 0, 0);
+  const rl = player.reloadT > 0 ? Math.sin(Math.min(1, 1 - player.reloadT / (RELOAD[w.id] || 1)) * Math.PI) : 0;   // 재장전: 총을 기울여 내린다
+  V.mag.visible = !melee && !(rl > 0.6);
+  V.g.position.y -= rl * 0.12;
+  V.g.rotation.set(V.kick * 0.25 + (player.punchT > 0 ? -0.6 : 0) - rl * 0.35, 0, rl * 0.5);
 }
 // ---- 1인칭 운전석 (차 안에 붙어서 서스펜션을 따라 흔들린다)
 const EYE = {   // 차 기준 눈 위치 [x(왼쪽+), y, z(앞+)]
@@ -6035,7 +6219,7 @@ function updateCockpit(pc) {
   if (!pc || !pc.parts || !pc.parts.ch || camMode !== 2) return;
   const ck = pc.ck || (pc.ck = buildCockpit(pc));
   if (!ck.g.visible) { ck.g.visible = true; setExterior(pc, false); }
-  if (ck.wheel) { if (cockpitStyle(pc.type) === 'bar') ck.wheel.rotation.y = (pc.steerA || 0) * 0.45; else ck.wheel.rotation.z = (pc.steerA || 0) * 2.4; }
+  if (ck.wheel) { if (cockpitStyle(pc.type) === 'bar') ck.wheel.rotation.y = (pc.steerA || 0) * 0.45; else ck.wheel.rotation.z = -(pc.steerA || 0) * 2.4; }
   const v = clamp(Math.abs(pc.fs) / Math.max(1, pc.max), 0, 1.1);
   if (ck.needle) ck.needle.rotation.z = 2.3 - v * 4.4;
   if (ck.rpm) ck.rpm.rotation.z = 2.3 - (pc.engineOn ? clamp(pc.rpm || 0.1, 0, 1.05) : 0) * 4.4;
@@ -6064,7 +6248,7 @@ function updateCamera(dt) {
   camera.position.set(camT.x + sx, camH, camT.z + camH * 0.6 + sz);
   camLook.set(camT.x + sx, 0, camT.z + sz);
   camera.lookAt(camLook);
-  sun.position.set(camT.x + sunDir.x, sunDir.y, camT.z + sunDir.z); sun.target.position.set(camT.x, 0, camT.z);
+  placeSun(camT.x, camT.z);
 }
 function updateCameraNear(dt) {
   const pc = player.inCar || seatView();
@@ -6102,7 +6286,7 @@ function updateCameraNear(dt) {
   } else {
     const seat = pc ? (pc.big ? 2.6 : 0.35) : 0.25;
     const side = pc ? (pc.small ? 0 : player.seat ? -0.42 : 0.42) : 0;
-    const eye = pc ? (pc.big ? 2.9 : pc.small ? 2.0 : 1.55) : 2.05;
+    const eye = pc ? (pc.big ? 2.9 : pc.small ? 2.0 : 1.55) : 2.05 * PERSON_SCALE;
     const lx = fz, lz = -fx;   // 운전석은 왼쪽
     const ex = tx + fx * seat - lx * side, ez = tz + fz * seat - lz * side;
     const bob = !pc && player.moving > 0.2 ? Math.abs(Math.sin(player.phase)) * 0.07 : 0;
@@ -6117,7 +6301,7 @@ function updateCameraNear(dt) {
   updateCockpit(camMode === 2 ? (player.inCar || (player.seat && player.seat.car) || null) : null);
   // 그림자는 앞쪽을 중심으로
   const ax = tx + fx * 28, az = tz + fz * 28;
-  sun.position.set(ax + sunDir.x, sunDir.y, az + sunDir.z); sun.target.position.set(ax, 0, az);
+  placeSun(ax, az);
 }
 
 // ============ 조준점 ============
@@ -6209,7 +6393,7 @@ function buildRoom(kind, seed = 1, theme = '', sh = null) {
   spot(0, D / 2 - 0.7, 'exit', '밖으로 나가기', 1.5);
   const person = (coat, pants, x, z, ry, sit, extra) => {
     const p = makePerson(coat, pants, choice(SKINS), choice(HAIRS)); scene.remove(p.g); g.add(p.g);
-    p.g.position.set(x, sit ? -0.38 : 0, z); p.g.rotation.y = ry; if (sit) p.legL.rotation.x = p.legR.rotation.x = -1.45;
+    p.g.position.set(x, sit ? -0.3 : 0, z); p.g.rotation.y = ry; if (sit) { p.legL.rotation.x = p.legR.rotation.x = -1.45; if (p.shinL) p.shinL.rotation.x = p.shinR.rotation.x = 1.4; }
     room.npcs.push(Object.assign({ p, sit, x, z, ph: rnd(0, 6) }, extra || {})); return p;
   };
   const lamp = (x, z, col = 0xd8c08a) => { add(0.04, 0.6, 0.04, roomMat('#1b1b22', 0.2), x, 3.1, z); add(0.6, 0.3, 0.6, new THREE.MeshBasicMaterial({ color: col }), x, 2.7, z); };
@@ -6240,7 +6424,7 @@ function buildRoom(kind, seed = 1, theme = '', sh = null) {
     const cx = X(-W / 4 - 0.6);
     add(5.2, 1.1, 1, roomMat('#6b4a36', 0.35), cx, 0.55, -D / 2 + 1.6, true); add(5.4, 0.08, 1.15, roomMat('#c9b79a', 0.45), cx, 1.13, -D / 2 + 1.6);
     add(1.2, 0.5, 0.6, roomMat('#b9bcc6', 0.45), cx - 1.2, 1.4, -D / 2 + 0.8); add(0.9, 0.35, 0.5, roomMat('#33343c', 0.3), cx + 1.0, 1.32, -D / 2 + 0.8);
-    const ow = person('#f4f4f4', '#2a2a33', cx, -D / 2 + 0.8, 0, false); mk(box(0.66, 0.28, 0.66), roomMat('#f4f4f4', 0.6), 0, 2.35, 0, ow.inner, false); room.owner = ow; room.ownerX = cx;
+    const ow = person('#f4f4f4', '#2a2a33', cx, -D / 2 + 0.8, 0, false); mk(box(0.66, 0.28, 0.66), roomMat('#f4f4f4', 0.6), 0, 2.35, 0, ow.body, false); room.owner = ow; room.ownerX = cx;
     const mc = document.createElement('canvas'); mc.width = 512; mc.height = 288; room.mctx = mc.getContext('2d'); room.mtex = new THREE.CanvasTexture(mc);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.5), new THREE.MeshBasicMaterial({ map: room.mtex })); board.position.set(X(W / 4 + 0.4), 2.2, -D / 2 + 0.14); g.add(board);
     add(4.6, 2.7, 0.06, roomMat('#5a3a26', 0.3), X(W / 4 + 0.4), 2.2, -D / 2 + 0.1);
@@ -6446,7 +6630,7 @@ function buildRoom(kind, seed = 1, theme = '', sh = null) {
       spot(kx, kz + 1.6, 'meal', '대원들과 밥 먹기 (체력 +20)', 1.4);
       spot(fx + flip * 1.9, 3.2, 'truck', '소방차 구경하기', 1.4);
       room.acts.pole = () => { sfx('whoosh'); room.look = { px: poleX + ox + 0.8, py: 3.6, pz: poleZ + oz + 0.8, tx: poleX + ox, ty: 0, tz: poleZ + oz }; setTimeout(() => { room.look = null; say('쉬이익— 2층에서 봉을 타고 한 번에 내려왔다!'); }, 900); };
-      room.acts.gear = () => { if (player.fireHelmet) { player.fireHelmet.parent.remove(player.fireHelmet); player.fireHelmet = null; say('헬멧을 다시 걸어 두었다.'); return; } const hm = mk(new THREE.SphereGeometry(0.42, 10, 7), M('#f2c230'), 0, 2.32, 0, player.mesh.inner, false); hm.scale.y = 0.7; player.fireHelmet = hm; sfx('pickup'); say('방화 헬멧을 썼다! 꽤 묵직하다. (다시 누르면 벗는다)'); };
+      room.acts.gear = () => { if (player.fireHelmet) { player.fireHelmet.parent.remove(player.fireHelmet); player.fireHelmet = null; say('헬멧을 다시 걸어 두었다.'); return; } const hm = mk(new THREE.SphereGeometry(0.42, 10, 7), M('#f2c230'), 0, 2.32, 0, player.mesh.body, false); hm.scale.y = 0.7; player.fireHelmet = hm; sfx('pickup'); say('방화 헬멧을 썼다! 꽤 묵직하다. (다시 누르면 벗는다)'); };
       room.acts.dispatch = () => { const n = cars.filter(c => c.alive && (c.burnT > 0 || c.fireT > 0)).length; say(n ? `상황실: 지금 서울 시내 화재 ${n}건! 펌프차 출동 중.` : '상황실: 현재 접수된 화재 없음. 이대로 조용하길…'); };
       room.acts.meal = () => { if (room.ate) return say('대원: 한 그릇 더? 다음에 또 와!'); room.ate = true; player.health = Math.min(player.maxHealth, player.health + 20); sfx('eat'); say('대원: 같이 먹자! 소방서 밥은 든든하다. (체력 +20)'); };
       room.acts.truck = () => say(choice(['대원: 이 펌프차는 물 3천 리터를 싣고 다녀.', '대원: 사다리는 15미터까지 올라가.', '대원: 출동 벨 울리면 1분 안에 나가야 해!']));
@@ -6487,7 +6671,7 @@ function buildRoom(kind, seed = 1, theme = '', sh = null) {
       counter(X(W / 2 - 1.8), 1.2, 2.2, acc);
       spot(X(-W / 2 + 5.0), -D / 2 + 2.3, opt ? 'glasses' : 'haircut', opt ? '안경 맞추기 (₩30,000)' : '머리 하기 (₩15,000)', 1.4);
       room.acts.haircut = () => { if (money < 15000) return say('돈이 모자란다.'); money -= 15000; const c = choice(['#1b1210', '#6b4a2a', '#ffd23f', '#ff3ea5', '#2de2e6', '#f4f4f4']); player.mesh.inner.traverse(o => { if (o.isMesh && o.position.y > 2.15 && o.position.y < 2.35 && Math.abs(o.position.z) < 0.1) o.material = M(c); }); sfx('pickup'); say('머리를 새로 했다! 거울 속 내가 낯설다.'); };
-      room.acts.glasses = () => { if (money < 30000) return say('돈이 모자란다.'); if (player.glasses) return say('이미 안경을 썼다.'); money -= 30000; player.glasses = true; mk(box(0.62, 0.1, 0.06), M('#1b1b22'), 0, 2.0, 0.3, player.mesh.inner, false); sfx('pickup'); say('안경을 맞췄다. 세상이 선명하다!'); };
+      room.acts.glasses = () => { if (money < 30000) return say('돈이 모자란다.'); if (player.glasses) return say('이미 안경을 썼다.'); money -= 30000; player.glasses = true; mk(box(0.62, 0.1, 0.06), M('#1b1b22'), 0, 2.0, 0.3, player.mesh.body, false); sfx('pickup'); say('안경을 맞췄다. 세상이 선명하다!'); };
     } else if (theme === 'gym') {
       for (let k = 0; k < 3; k++) { const x = X(-W / 2 + 2 + k * 1.6); add(0.8, 0.3, 1.8, roomMat('#2a2a30', 0.35), x, 0.15, -D / 2 + 1.6, true); add(0.8, 1.2, 0.1, roomMat('#5a5a62', 0.4), x, 0.9, -D / 2 + 0.75); if (k !== 1) person(shirt(), pant(), x, -D / 2 + 1.7, Math.PI, false, { run: true }); }
       for (let k = 0; k < 2; k++) { const x = X(2 + k * 2.6); add(0.5, 0.45, 1.6, roomMat('#1b1b22', 0.35), x, 0.22, 0.5, true); add(1.8, 0.06, 0.06, roomMat('#b9bcc6', 0.5), x, 1.1, 0.0); }
@@ -6621,7 +6805,7 @@ function buildLandmarkRoom(key) {
     add(1.4, 1.0, 0.9, '#c9a030', 0, 2.1, -8.2, false, 0.5);
     plane(3.4, 1.0, textTex(['勤政殿'], 256, 72, '#1b1b22', '#ffd23f', '42px serif'), 0, 4.65, -6.32);
     // 수문장 (붉은 옷·검은 모자, 앞마당을 오가며 순찰)
-    for (const s of [-1, 1]) { const gd = person('#c0392b', '#1b1b22', s * 5, 6, Math.PI, { walk: { ax: ox + s * 5, az: oz + 7, bx: ox + s * 5, bz: oz - 1, t: s, sp: 0.3 } }); mk(box(0.7, 0.3, 0.7), M('#1b1b22'), 0, 2.35, 0, gd.inner, false); mk(box(0.12, 1.8, 0.12), M('#8a6448'), 0, -0.5, 0.2, gd.armR, false); }
+    for (const s of [-1, 1]) { const gd = person('#c0392b', '#1b1b22', s * 5, 6, Math.PI, { walk: { ax: ox + s * 5, az: oz + 7, bx: ox + s * 5, bz: oz - 1, t: s, sp: 0.3 } }); mk(box(0.7, 0.3, 0.7), M('#1b1b22'), 0, 2.35, 0, gd.body, false); mk(box(0.12, 1.8, 0.12), M('#8a6448'), 0, -0.5, 0.2, gd.armR, false); }
     tourists(6, [-9, 9, -2, 7]);
     // 한복 대여
     add(3, 2.2, 1.2, '#8a6448', -9.5, 1.1, 6.5, true, 0.38); add(3.2, 0.5, 1.4, '#c0392b', -9.5, 2.45, 6.5, false, 0.4);
@@ -6663,7 +6847,7 @@ function buildLandmarkRoom(key) {
       q.fillStyle = '#ffd23f'; q.font = '40px serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; ['崇', '禮', '門'].forEach((ch, i) => q.fillText(ch, 32, 32 + i * 52)); plane(1.1, 2.8, new THREE.CanvasTexture(c), 0, 6.0, -1.18); }   // 세로 현판
     spot(0, -1.0, 'gate', '홍예문 지나가 보기', 1.6);
     spot(-6, 2.5, 'history', '안내판 읽기'); add(2, 1.4, 0.15, '#3a2a22', -6, 1.0, 3.3, true, 0.4); plane(1.8, 1.1, textTex(['숭례문', '1398년 · 국보', '2008 화재 · 2013 복구'], 256, 160, '#f4efe2', '#2a2a33', '30px sans-serif'), -6, 1.05, 3.38);
-    const gd = person('#c0392b', '#1b1b22', 2.4, -0.6, 0, { idle: true }); mk(box(0.7, 0.3, 0.7), M('#1b1b22'), 0, 2.35, 0, gd.inner, false);
+    const gd = person('#c0392b', '#1b1b22', 2.4, -0.6, 0, { idle: true }); mk(box(0.7, 0.3, 0.7), M('#1b1b22'), 0, 2.35, 0, gd.body, false);
     spot(4.0, -0.4, 'guard', '파수꾼에게 말 걸기', 1.6);
     spot(0, 4, 'photo', '숭례문과 사진 찍기', 1.4);
     tourists(5, [-9, 9, 0, 7]);
@@ -6793,7 +6977,7 @@ function startEating(it, notes) {
   const sp = inside.sitting, kind = foodKind(it.name), f = makeFood(kind);
   if (sp && sp.table) f.position.set(sp.table.x, sp.table.y, sp.table.z); else f.position.set(player.pos.x, 1.0, player.pos.y - 0.5);
   scene.add(f); inside.food = f; inside.hot = /bowl|grill|red/.test(kind);
-  if (!inside.spoon) inside.spoon = mk(box(0.06, 0.06, 0.45), M('#d9d9e0'), 0, -0.95, 0.18, player.mesh.armR, false);
+  if (!inside.spoon) inside.spoon = mk(box(0.06, 0.06, 0.45), M('#d9d9e0'), 0, -0.59, 0.18, player.mesh.foreR, false);
   inside.spoon.visible = true;
   say(choice(['사장님: 맛있게 드세요!', '사장님: 뜨거우니까 조심하시고요~', '사장님: 많이 드세요!']));
 }
@@ -7018,7 +7202,7 @@ function updateHud(dt) {
   const w = weapon();
   if (lastHud.wid !== w.id) { lastHud.wid = w.id; $('weapIcon').innerHTML = svgIcon(w.id); }
   setText($('weapName'), 'wname', w.name);
-  setText($('weapAmmo'), 'wammo', w.melee ? '' : String(w.ammo));
+  setText($('weapAmmo'), 'wammo', w.melee ? '' : MAG[w.id] ? (player.reloadT > 0 ? '장전 중…' : `${w.inMag === undefined ? Math.min(MAG[w.id], w.ammo) : w.inMag} / ${Math.max(0, w.ammo - (w.inMag === undefined ? Math.min(MAG[w.id], w.ammo) : w.inMag))}`) : String(w.ammo));
   if (weapFlashT !== 0) { weapFlashT += weapFlashT > 0 ? -dt : dt; if (Math.abs(weapFlashT) < 0.02) weapFlashT = 0; }
   $('weap').classList.toggle('empty', (!w.melee && w.ammo <= 0) || weapFlashT > 0);
   if (player.inCar) {
@@ -7207,7 +7391,7 @@ function update(dt) {
   updateWaypoint();
   updateBullets(dt);
   updateParticles(dt);
-  // 무기는 임무 보상과 쓰러뜨린 경찰에게서만 (길에 놓인 무기 없음)
+  updateGunFx(dt); updateCarAlarms(dt); updateBarriers(dt);
   updatePickups(dt);
   if (playing) {
     updateTaxiJob(dt);
@@ -7316,7 +7500,7 @@ function updateBloom() {
 for (const p of LAYOUT.parked) {
   if (Math.abs(p.x - S.lot.x) < 1 && Math.abs(p.z - S.lot.z) < 1) continue;
   const pr = Math.random(), pt = p.type === 'taxi' ? 'taxi' : pr < 0.2 ? 'suv' : pr < 0.32 ? 'hatch' : pr < 0.42 ? 'van' : pr < 0.54 ? 'compact' : pr < 0.66 ? 'ev' : pr < 0.7 ? 'convertible' : 'sedan';
-  const c = createCar(pt, pt === 'taxi' ? '#ff8a1e' : p.color, p.x, p.z, p.h); c.parked = true; c.engineOn = false;
+  const c = createCar(pt, pt === 'taxi' ? '#ff8a1e' : p.color, p.x, p.z, p.h); c.parked = true; c.engineOn = false; c.locked = Math.random() < 0.75;
 }
 // 따릉이 대여소: 공원 블록 모서리 보도에 2대씩
 {
@@ -7346,6 +7530,8 @@ for (const dz of BOAT_DOCKS) {
   for (const [sz, col] of [[4.8, '#2fa36b'], [-4.8, '#ffd23f']]) { const b = createCar('boat', col, RW1 - 2.6, dz + sz, sz > 0 ? 0 : Math.PI); b.parked = true; b.health = 120; b.engineOn = false; }
 }
 if (S.firestation) { const fsb = LAYOUT.buildings.find(q => q.kind === 'firestation'); if (fsb) { const ft = createCar('firetruck', '#d6271f', fsb.x - fsb.w * 0.3 + fsb.w * 0.22, fsb.z + fsb.d / 2 + 3.6, 0); ft.parked = true; ft.engineOn = false; } }
+{ const an = renderer.capabilities && renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;   // 멀리 있는 창문·바닥 무늬가 깜빡이지 않게
+  if (an > 1) { const seen = new Set(); scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.map && !seen.has(m.map)) { seen.add(m.map); m.map.anisotropy = an; m.map.needsUpdate = true; } }); } }
 player.pos.set(S.safehouse.x, S.safehouse.z - 1);
 for (let k = 0; k < 26; k++) spawnTraffic(null);
 for (let k = 0; k < 55; k++) spawnPed(null);
