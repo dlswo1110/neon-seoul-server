@@ -714,7 +714,7 @@ function genCity() {
           const vword = vsign ? SIGN_WORDS[ri(SIGN_WORDS.length)] : null;
           const roofBox = rng() < 0.5;
           const seed = 100 + ri(6);
-          out.buildings.push({ x: (c[0] + c[1]) / 2, z: (c[2] + c[3]) / 2, w, d, h, color, win, sign, word, vsign, vword, roofBox, kind: 'normal', seed });
+          out.buildings.push({ x: (c[0] + c[1]) / 2, z: (c[2] + c[3]) / 2, w, d, h, color, win, sign, word, vsign, vword, roofBox, kind: 'normal', seed, road: c[3] === z1 && t !== 'border' });
         }
       } else if (t === 'apt') {
         const accent = APT_ACCENTS[ri(APT_ACCENTS.length)];
@@ -794,6 +794,13 @@ function genCity() {
     }
   }
   buildLandmarks(out);
+  // 치킨집은 골목 안이 아니라 큰길 쪽에 문을 낸다: 골목을 보는 치킨집은 가까운 큰길가 가게와 간판을 맞바꾼다
+  for (const b of out.buildings) {
+    if (b.kind !== 'normal' || b.word !== '치킨' || b.road) continue;
+    let best = null, bd = 1e9;
+    for (const q of out.buildings) if (q.kind === 'normal' && q.road && q.word && q.word !== '치킨') { const d = Math.hypot(q.x - b.x, q.z - b.z); if (d < bd) { bd = d; best = q; } }
+    if (best) { const w = best.word, sg = best.sign; best.word = b.word; best.sign = b.sign; b.word = w; b.sign = sg; }
+  }
   return out;
 }
 
@@ -3988,7 +3995,7 @@ function updateSkids(c, dt) {
 
 // ============ Audio ============
 let engOsc2, engHarm, engHarmGain, engShaper, engNoiseBP, engNoiseGain, engShiftT = 0;
-let sirLP = null, AC = null, ambGain, sirOsc2, sirBP, master, engOsc, engSub, engSubGain, engLP, engGain, sirOsc, sirGain, noiseBuf, skidGain, muted = false;
+let vehBus = null, sirLP = null, AC = null, ambGain, sirOsc2, sirBP, master, engOsc, engSub, engSubGain, engLP, engGain, sirOsc, sirGain, noiseBuf, skidGain, muted = false;
 function initAudio() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try {
@@ -4029,6 +4036,10 @@ function initAudio() {
     const exPk = AC.createBiquadFilter(); exPk.type = 'peaking'; exPk.frequency.value = 160; exPk.Q.value = 1.2; exPk.gain.value = 5;
     engGain.disconnect(); engGain.connect(exPk); exPk.connect(master);
     initSpace();
+    // 차량 소리 전체 버스 (50%)
+    vehBus = AC.createGain(); vehBus.gain.value = 0.5; vehBus.connect(master);
+    exPk.disconnect(); exPk.connect(vehBus); engNoiseGain.disconnect(); engNoiseGain.connect(vehBus);
+    sirGain.disconnect(); sirGain.connect(vehBus); skidGain.disconnect(); skidGain.connect(vehBus);
     try { const sv = AC.createGain(); sv.gain.value = 0.12; sirGain.connect(sv); sv.connect(verbSend); const ev = AC.createGain(); ev.gain.value = 0.06; exPk.connect(ev); ev.connect(verbSend); } catch (e) {}
   } catch (e) { AC = null; }
 }
@@ -4127,8 +4138,13 @@ function explosion(s) {   // 폭발: 터지는 순간 + 낮은 압력파 + 굴�
   _rev = r;
 }
 function surface() { return weather.cover > 0.3 ? 'snow' : (weather.rain > 0.3 || weather.kind === 'rain') ? 'wet' : 'hard'; }
+const VEH_SFX = new Set(['start', 'engOff', 'evOn', 'rev', 'doorOpen', 'doorClose', 'crash', 'bell', 'pedal', 'freewheel', 'rotor']);
 function sfx(k) {
   if (!AC || muted) return;
+  if (VEH_SFX.has(k)) { const v = _vol; _vol = v * 0.5; try { sfxBody(k); } finally { _vol = v; } return; }
+  sfxBody(k);
+}
+function sfxBody(k) {
   const R = Math.random;
   switch (k) {
     // ---- 총기
@@ -4168,7 +4184,7 @@ function sfx(k) {
     case 'splash': { const r = _rev; _rev = r * 0.6; nz(0.4, 0.35, 'highpass', 1100, 0.7, 0, 0, 0.005); nz(0.3, 0.3, 'lowpass', 500);
       for (let i = 0; i < 8; i++) tone('sine', 300 + R() * 400, 900 + R() * 900, 0.04, 0.04, 0.05 + R() * 0.4); _rev = r; break; }
     // ---- 사람·동물·자연
-    case 'scream': { const b = R() < 0.5 ? 520 : 820; voice(b, b * 1.5, 0.35, 0.07, 'a'); voice(b * 1.45, b * 0.85, 0.5, 0.06, R() < 0.5 ? 'a' : 'e', 0.3); break; }
+    case 'scream': { const b = rnd(200, 260); voice(b, b * 1.4, 0.3, 0.05, 'a'); voice(b * 1.35, b * 0.9, 0.4, 0.04, R() < 0.5 ? 'a' : 'o', 0.25); break; }   // 남성 목소리만 (높은 여성 비명은 뺐다)
     case 'whistle': for (let i = 0; i < 3; i++) { const t = i * 0.13; tone('sine', 2900, 2950, 0.09, 0.05, t, 0.01); tone('sine', 2780, 3020, 0.09, 0.025, t, 0.01); nz(0.09, 0.025, 'highpass', 2600, 0.7, t); } break;   // 호루라기 '삑삑삑'
     case 'bird': birdCall(); break;
     case 'cricket': { const f = 4300 + R() * 300; for (let i = 0; i < 4; i++) tone('sine', f, f * 1.01, 0.016, 0.012, i * 0.032, 0.004); break; }
@@ -4411,13 +4427,13 @@ function updateAmbience(dt) {
     for (const p of peds) if (Math.abs(p.pos.x - camT.x) < 30 && Math.abs(p.pos.y - camT.z) < 30) np++;
     const traf = loopNode('traffic', 'lowpass', 260, 0.7, 0.8), crowd = loopNode('crowd', 'bandpass', 700, 1.2, 0.9);
     const dayK = 1 - 0.55 * nightK;
-    traf.g.gain.setTargetAtTime(Math.min(0.07, 0.012 + nc * 0.004) * dayK, t, 0.8);
+    traf.g.gain.setTargetAtTime(Math.min(0.07, 0.012 + nc * 0.004) * dayK * 0.5, t, 0.8);
     crowd.g.gain.setTargetAtTime(Math.min(0.025, np * 0.0018) * dayK, t, 0.8);
     honkT -= dt; hissT -= dt;
-    if (honkT <= 0) { honkT = rnd(5, 14) / (0.5 + dayK); _vol = 0.2; _pan = rnd(-0.9, 0.9); _lp = 1400; _rev = 3; const f = rnd(380, 470), two = Math.random() < 0.5;
+    if (honkT <= 0) { honkT = rnd(5, 14) / (0.5 + dayK); _vol = 0.1; _pan = rnd(-0.9, 0.9); _lp = 1400; _rev = 3; const f = rnd(380, 470), two = Math.random() < 0.5;
       tone('sawtooth', f, f, 0.2, 0.03); tone('sawtooth', f * 1.26, f * 1.26, 0.2, 0.02); if (two) { tone('sawtooth', f, f, 0.12, 0.03, 0.26); tone('sawtooth', f * 1.26, f * 1.26, 0.12, 0.02, 0.26); } _vol = 1; _pan = 0; _lp = 0; _rev = 1; }
-    if (hissT <= 0) { hissT = rnd(12, 26); _vol = 0.25; _pan = rnd(-0.8, 0.8); _rev = 2; nz(0.5, 0.06, 'highpass', 2800, 0.7, 0, 0, 0.02); _vol = 1; _pan = 0; _rev = 1; }   // 버스 에어브레이크 '치익'
-    passT -= dt; if (passT <= 0) { passT = rnd(2.5, 7) / (0.4 + dayK) / (0.6 + nc * 0.05); passBy(rnd(0.05, 0.12) * dayK); }
+    if (hissT <= 0) { hissT = rnd(12, 26); _vol = 0.125; _pan = rnd(-0.8, 0.8); _rev = 2; nz(0.5, 0.06, 'highpass', 2800, 0.7, 0, 0, 0.02); _vol = 1; _pan = 0; _rev = 1; }   // 버스 에어브레이크 '치익'
+    passT -= dt; if (passT <= 0) { passT = rnd(2.5, 7) / (0.4 + dayK) / (0.6 + nc * 0.05); passBy(rnd(0.025, 0.06) * dayK); }
   } else { const a = LOOPS.traffic, b2 = LOOPS.crowd; if (a) a.g.gain.setTargetAtTime(0.008, t, 0.5); if (b2) b2.g.gain.setTargetAtTime(0, t, 0.5); }
   // 낮: 새소리 / 밤: 풀벌레
   birdT -= dt; cricketT -= dt;
@@ -4781,7 +4797,8 @@ function startStep() {
     }
   }
   if (st.type === 'ride' && (!mission.car || !mission.car.alive) && mission.shop) {   // 치킨집 앞 배달 오토바이 (뒤에 배달 통)
-    const c = createCar('scooter', '#e84a5f', mission.shop.x + 2.2, mission.shop.z + 0.2, Math.PI / 2); c.key = 'mission'; c.parked = true; c.engineOn = false; c.locked = false;
+    const bl = LAYOUT.blocks.find(q => mission.shop.x > q.x0 && mission.shop.x < q.x1 && mission.shop.z - 2 > q.z0 && mission.shop.z - 2 < q.z1);
+    const c = createCar('scooter', '#e84a5f', mission.shop.x + 2.2, (bl ? bl.z1 : mission.shop.z + 1.5) + 0.9, Math.PI / 2); c.key = 'mission';   /* 가게 앞 도로 가장자리 */ c.parked = true; c.engineOn = false; c.locked = false;
     const bx = new THREE.Mesh(box(0.55, 0.45, 0.5), M('#ffb02e')); bx.position.set(0, 1.25, -0.55); c.parts.ch.add(bx); mission.car = c; c.missionName = '배달 오토바이';
   }
   if (st.type === 'deliver') {   // 받을 사람이 길가에 서서 기다린다
@@ -6605,7 +6622,7 @@ function hornNodes(type, vol) {
   const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = h.cut * 1.4;
   const sh = AC.createWaveShaper(); sh.curve = HORN_CURVE || (HORN_CURVE = (() => { const n = 256, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; a[i] = Math.tanh(x * 3); } return a; })());
   const pk = AC.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = Math.min(3200, h.cut * 1.1); pk.Q.value = 2; pk.gain.value = 6;
-  lp.connect(sh); sh.connect(pk); pk.connect(g); g.connect(master); if (verbSend) { const hv = AC.createGain(); hv.gain.value = 0.15; g.connect(hv); hv.connect(verbSend); }
+  lp.connect(sh); sh.connect(pk); pk.connect(g); g.connect(vehBus || master); if (verbSend) { const hv = AC.createGain(); hv.gain.value = 0.15; g.connect(hv); hv.connect(verbSend); }
   const oscs = h.f.map(f => { const o = AC.createOscillator(); o.type = h.wave; o.frequency.value = f * rnd(0.99, 1.01); o.connect(lp); o.start(t); return o; });
   return { g, oscs, vol };
 }
@@ -9548,6 +9565,10 @@ function update(dt) {
 const DIESEL = new Set(['bus', 'minibus', 'academy', 'porter', 'cargo', 'dump', 'firetruck', 'armytruck', 'foodtruck', 'pickup', 'armored']);
 function updateAudio() {
   if (!AC) return;
+  _vol = 0.5;   // 엔진에서 나는 짧은 소리들도 차량 소리라 절반
+  try { updateAudioBody(); } finally { _vol = 1; }
+}
+function updateAudioBody() {
   const t = AC.currentTime;
   const pc = player.inCar;
   const running = pc && pc.alive && !muted && (pc.engineOn || pc.crank > 0) && pc.type !== 'bike';
@@ -9584,7 +9605,7 @@ function updateAudio() {
     // 액셀을 놓으면 배기음이 툭툭 (스포츠카·오토바이)
     if (load === 0 && rpm > 0.55 && ['sport', 'convertible', 'scooter', 'policebike', 'sportbike'].includes(pc.type) && Math.random() < 0.06) noise(0.05, 0.12, 900);
     if (DIESEL.has(pc.type) && pc.engineOn && Math.random() < Math.min(0.9, f / 70)) noise(0.012, en.vol * (0.5 + load) * 1.6, 900 + rpm * 900);   // 디젤 '달달달'
-    if (pc.boosting && Math.random() < 0.18) { _vol = 0.4; tone('sine', 2600 + rpm * 900, 3400 + rpm * 900, 0.12, 0.012); _vol = 1; }   // 터보 휘파람
+    if (pc.boosting && Math.random() < 0.18) { _vol = 0.2; tone('sine', 2600 + rpm * 900, 3400 + rpm * 900, 0.12, 0.012); _vol = 0.5; }   // 터보 휘파람
     if (pc.type === 'ev' && Math.random() < 0.1) tone('sine', 1800 + v * 2400, 1900 + v * 2400, 0.1, 0.006);
     pc.gear = pc.gearN;
   } else { engGain.gain.setTargetAtTime(0, t, 0.08); if (engHarmGain) { engHarmGain.gain.setTargetAtTime(0, t, 0.08); engNoiseGain.gain.setTargetAtTime(0, t, 0.08); } }
