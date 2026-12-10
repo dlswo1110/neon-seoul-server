@@ -163,20 +163,28 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 #tbIgn{right:150px;bottom:166px;width:58px;height:58px;background:rgba(255,138,30,.95);font-size:13px;animation:tbPulse 1s ease-in-out infinite}
 #tbar{position:absolute;left:50%;top:calc(6px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
 #tbar button{background:var(--panel);border:2px solid rgba(255,255,255,.35);padding:5px 10px;font-size:14px;border-radius:6px;touch-action:manipulation}
-#dpad,#gpad{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom,0px));pointer-events:none}
-#dpad{left:calc(14px + env(safe-area-inset-left,0px));display:flex;gap:14px}
-#gpad{right:calc(12px + env(safe-area-inset-right,0px));width:300px;height:230px}
+:root{--bs:clamp(46px,min(15vh,12vw),88px)} #touch{--gap:8px}
+#dpad,#gpad{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#dpad{left:calc(12px + env(safe-area-inset-left,0px));display:flex;gap:12px;align-items:flex-end}
+#gpad{right:calc(10px + env(safe-area-inset-right,0px));display:grid;gap:var(--gap);grid-template-columns:repeat(3,var(--bs));grid-template-rows:repeat(3,calc(var(--bs) * .74));grid-template-areas:"cam exit horn" "ign brake gas" "fire brake gas"}
 #touch:not(.drive) #dpad,#touch:not(.drive) #gpad,#touch.drive #tpad,#touch.drive #joyZone,#touch.drive #joy{display:none}
 #touch.off #dpad,#touch.off #gpad{display:none}
-.db{position:relative;width:92px;height:92px;border-radius:18px;font-size:34px;background:rgba(255,255,255,.72)}
-#gpad .tb{border-radius:16px}
-#dGas{right:0;bottom:0;width:96px;height:150px;background:rgba(125,255,155,.92);font-size:20px}
-#dBrake{right:108px;bottom:0;width:96px;height:96px;background:rgba(255,79,110,.92);font-size:18px}
-#dExit{right:108px;bottom:108px;width:96px;height:62px;background:rgba(45,226,230,.92);font-size:15px}
-#dHorn{right:0;bottom:162px;width:96px;height:62px;background:rgba(255,210,63,.92);font-size:16px}
-#dFire{right:216px;bottom:0;width:72px;height:72px;background:rgba(255,79,163,.9);font-size:14px}
-#dIgn{right:216px;bottom:84px;width:72px;height:62px;background:rgba(255,138,30,.95);font-size:14px;animation:tbPulse 1s ease-in-out infinite}
-#dCam{right:216px;bottom:158px;width:72px;height:50px;background:rgba(255,255,255,.6);font-size:12px}
+#dpad .tb,#gpad .tb{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;height:auto;border-radius:14px;animation:none}
+.db{width:calc(var(--bs) * 1.12)!important;height:calc(var(--bs) * 1.12)!important;font-size:30px;background:rgba(255,255,255,.72)}
+#dGas{grid-area:gas;background:rgba(125,255,155,.92);font-size:18px}
+#dBrake{grid-area:brake;background:rgba(255,79,110,.92);font-size:13px}
+#dExit{grid-area:exit;background:rgba(45,226,230,.92);font-size:14px}
+#dHorn{grid-area:horn;background:rgba(255,210,63,.92);font-size:14px}
+#dFire{grid-area:fire;background:rgba(255,79,163,.9);font-size:13px}
+#dIgn{grid-area:ign;background:rgba(255,138,30,.95);font-size:13px}
+#dIgn:not([hidden]){animation:tbPulse 1s ease-in-out infinite!important}
+#dCam{grid-area:cam;background:rgba(255,255,255,.6);font-size:12px}
+body.touch.driving #dialog{width:calc(100vw - 2 * (var(--bs, 70px) * 3.6 + 30px));min-width:180px;font-size:14px}
+body.touch.driving #weap,body.touch.driving #buffs{display:none}
+@media (orientation:portrait){
+  body.touch #tbar{left:calc(10px + env(safe-area-inset-left,0px));top:212px;transform:none;flex-direction:column}
+  body.touch #dialog,body.touch.driving #dialog{left:12px;right:12px;width:auto;min-width:0;transform:none;bottom:calc(var(--bs) * 3 + 48px)}
+}
 #rotHint{display:none;position:fixed;left:50%;top:40%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--sea);padding:8px 14px;font-size:16px;z-index:4;pointer-events:none;text-align:center}
 @media (orientation:portrait){ body.touch.playing #rotHint{display:block;animation:rotFade 5s forwards} }
 @keyframes rotFade{0%,80%{opacity:1}100%{opacity:0}}
@@ -392,7 +400,7 @@ body.touch #lockHint{display:none}
     </div>
     <div class="gfx">터치 조작 <button type="button" data-touch="auto">자동</button><button type="button" data-touch="on">켜기</button><button type="button" data-touch="off">끄기</button></div>
     <p class="tip">E 하나로 차·가게·건물·랜드마크·고양이까지. 채팅창에 <b>치트</b>를 치면 치트 목록이 나온다.</p>
-    <div class="gfx">화질 <button type="button" data-pix="1">사실적</button><button type="button" data-pix="2">보통</button><button type="button" data-pix="3">레트로</button></div>
+    <div class="gfx">화질 <button type="button" data-pix="1">선명</button><button type="button" data-pix="3">픽셀</button></div>
     <div class="menu" style="margin-top:18px"><button id="btnResume" type="button">계속하기</button></div>
   </div>
 </div>
@@ -843,16 +851,18 @@ scene.background = new THREE.Color(0x3a2a6a);
 scene.fog = new THREE.Fog(0x6a3a72, 110, 230);
 const camera = new THREE.PerspectiveCamera(38, 1, 1, 520);
 let PIX = 1, composer = null, bloomPass = null;
-let pixPref = 0; try { pixPref = +localStorage.getItem('neonseoul-pix2') || 0; } catch (e) {}
+let pixPref = 1; try { pixPref = +localStorage.getItem('neonseoul-pix2') === 3 ? 3 : 1; } catch (e) {}   // 1: 선명, 3: 픽셀
+let pixMode = false;
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  PIX = pixPref || 1;
-  const dpr = PIX === 1 ? Math.min(1.5, window.devicePixelRatio || 1) : 1;   // 고해상도 화면에선 더 촘촘하게
-  const rw = Math.ceil(w / PIX * dpr), rh = Math.ceil(h / PIX * dpr);
+  const w = innerWidth, h = innerHeight, sdpr = window.devicePixelRatio || 1;
+  pixMode = pixPref === 3; PIX = pixMode ? 2 : 1;
+  // 선명: 고해상도 화면에선 최대 1.5배로 촘촘하게 / 픽셀: 화면 픽셀 2~3개를 한 칸으로 (예전 레트로보다 작은 픽셀)
+  const scale = pixMode ? sdpr / (sdpr >= 2 ? 3 : 2) : Math.min(1.5, sdpr);
+  const rw = Math.ceil(w * scale), rh = Math.ceil(h * scale);
   renderer.setSize(rw, rh, false);
   if (composer) { composer.setSize(rw, rh); bloomPass.resolution.set(Math.ceil(rw / 2), Math.ceil(rh / 2)); }
-  canvas.classList.toggle('smooth', PIX < 3);
-  const sc = $('scan'); if (sc) sc.hidden = PIX < 3;
+  canvas.classList.toggle('smooth', !pixMode);
+  const sc = $('scan'); if (sc) sc.hidden = true;
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -1521,10 +1531,10 @@ for (const b of LAYOUT.buildings) {
   const geo = box(b.w, b.h, b.d); uvTile(geo, b.w, b.h, b.d, k === 'normal' ? 16 : 12);
   const side = (k === 'normal' || k === 'apt') ? buildingMat(b.color, b.win, b.seed, k === 'normal' ? 0.9 : 0.75) : M(b.color);
   const roof = M(shade(b.color, -0.32));
-  mk(geo, [side, side, roof, roof, side, side], b.x, 0.3 + b.h / 2, b.z);
+  b._m = [mk(geo, [side, side, roof, roof, side, side], b.x, 0.3 + b.h / 2, b.z)];
   addBox(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, 'bld');
   const top = 0.3 + b.h, fz = b.z + b.d / 2;   // 앞면 = 남쪽(+z), 게임 카메라 쪽
-  mk(box(b.w + 0.2, 0.5, b.d + 0.2), M(shade(b.color, -0.12)), b.x, top + 0.25, b.z, scene, false);
+  b._m.push(mk(box(b.w + 0.2, 0.5, b.d + 0.2), M(shade(b.color, -0.12)), b.x, top + 0.25, b.z, scene, false));
   if (k === 'normal') {
     mk(box(b.w * 0.92, 2.6, 0.1), E('#ffd9a0', 0.9), b.x, 1.7, fz + 0.03, scene, false);
     mk(box(b.w * 0.92, 0.15, 1.4), M(b.sign || '#6b5f80'), b.x, 3.25, fz + 0.7);
@@ -1535,11 +1545,11 @@ for (const b of LAYOUT.buildings) {
   }
   if (b.sign) {
     const sw = b.w * (k === 'normal' ? 0.62 : 0.7), sh = k === 'normal' ? 1.3 : 1.6, sy = k === 'normal' ? top - 1.6 : top - 1.4;
-    frontSign(signMat(b.label || b.word, b.sign, false), sw, sh, b.x, sy, fz + 0.2);
+    b._m.push(frontSign(signMat(b.label || b.word, b.sign, false), sw, sh, b.x, sy, fz + 0.2));
   }
   if (b.vsign) {
     const chars = [...b.vword].length, vh = chars * 0.95 + 0.5, vtop = Math.min(top - 2.6, 1.2 + vh);
-    if (vtop - vh >= 0.6) frontSign(signMat(b.vword, b.vsign, true), 1.3, vh, b.x + b.w / 2 - 0.85, vtop - vh / 2, fz + 0.25);
+    if (vtop - vh >= 0.6) b._m.push(frontSign(signMat(b.vword, b.vsign, true), 1.3, vh, b.x + b.w / 2 - 0.85, vtop - vh / 2, fz + 0.25));
   }
   if (k === 'apt') {
     mk(box(2.4, b.h, 0.1), M(b.accent), b.x + b.w / 2 - 1.2, 0.3 + b.h / 2, fz + 0.05, scene, false);
@@ -1957,7 +1967,72 @@ function updateBarriers(dt) {
     if (player.inCar && Math.abs(player.inCar.pos.x - b.x) < 10 && Math.abs(player.inCar.pos.y - b.z) < 7) want = 1;
     b.open += (want - b.open) * Math.min(1, dt * 3);
     b.piv.rotation.x = -b.open * 1.45;
+    if (b.open < 0.5 && !player.inCar && !player.vault && player.pos.y > b.z - 4.4 && player.pos.y < b.z + 4.6 && Math.abs(player.pos.x - b.x) < 0.55) player.pos.x = b.x + (player.pos.x < b.x ? -0.55 : 0.55);
   }
+}
+
+// ---- 위에서 볼 때 플레이어를 가리는 건물은 반투명하게
+const fadeCache = new Map(), fadedB = new Set();
+function fadeMatOf(m) {
+  if (!fadeCache.has(m)) { const f = m.clone(); f.transparent = true; f.opacity = 0.22; f.depthWrite = false; fadeCache.set(m, f); }
+  return fadeCache.get(m);
+}
+function setFade(b, on) {
+  for (const o of b._m || []) {
+    if (!o) continue;
+    if (on) { if (!o.userData.solidMat) { o.userData.solidMat = o.material; o.material = Array.isArray(o.material) ? o.material.map(fadeMatOf) : fadeMatOf(o.material); o.castShadow = false; o.renderOrder = 4; } }
+    else if (o.userData.solidMat) { o.material = o.userData.solidMat; o.userData.solidMat = null; o.castShadow = true; o.renderOrder = 0; }
+  }
+}
+function segHitsBox(px, py, pz, qx, qy, qz, x0, y0, z0, x1, y1, z1) {   // 선분이 상자를 지나는지 (slab)
+  let t0 = 0, t1 = 1;
+  for (const [p, q, a, b] of [[px, qx, x0, x1], [py, qy, y0, y1], [pz, qz, z0, z1]]) {
+    const d = q - p;
+    if (Math.abs(d) < 1e-6) { if (p < a || p > b) return false; continue; }
+    let u = (a - p) / d, v = (b - p) / d; if (u > v) [u, v] = [v, u];
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return false;
+  }
+  return true;
+}
+function updateBuildingFade() {
+  const want = new Set();
+  if (camMode === 0 && state === 'play' && !inside.on) {
+    const tp = targetPos(), cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (const [ox, oz, oy] of [[0, 0, 1.6], [0.6, 0.4, 0.6], [-0.6, 0.4, 0.6]]) {   // 머리와 발 근처 세 점
+      const px = tp.x + ox, pz = tp.y + oz;
+      for (const b of LAYOUT.buildings) {
+        if (!b._m || Math.abs(b.x - px) > b.w / 2 + 6 || b.z + b.d / 2 < pz - 2 || b.z - b.d / 2 > pz + 60) continue;
+        if (segHitsBox(px, oy, pz, cx, cy, cz, b.x - b.w / 2 - 0.3, 0, b.z - b.d / 2 - 0.3, b.x + b.w / 2 + 0.3, b.h + 1.2, b.z + b.d / 2 + 0.3)) want.add(b);
+      }
+    }
+  }
+  for (const b of fadedB) if (!want.has(b)) { setFade(b, false); fadedB.delete(b); }
+  for (const b of want) if (!fadedB.has(b)) { setFade(b, true); fadedB.add(b); }
+}
+// ---- 울타리·차단기 넘기 (E): 앞에 낮은 장애물이 있고 그 너머가 비어 있으면 손 짚고 넘는다
+function closedBarrierAt(x, z) { for (const b of barriers) if (b.open < 0.5 && Math.abs(x - b.x) < 0.35 && z > b.z - 4.4 && z < b.z + 4.6) return b; return null; }
+function vaultSpot() {
+  if (player.inCar || player.seat || player.swim || player.act || player.vault) return null;
+  const fx = Math.sin(player.h), fz = Math.cos(player.h);
+  for (let d = 0.35; d <= 1.3; d += 0.08) {
+    const x = player.pos.x + fx * d, z = player.pos.y + fz * d, b = pointInBox(x, z);
+    if ((b && b.tag === 'fence') || closedBarrierAt(x, z)) {
+      for (const e of [d + 0.9, d + 1.3, d + 1.7]) { const lx = player.pos.x + fx * e, lz = player.pos.y + fz * e; const bb = pointInBox(lx, lz); if (!bb && !closedBarrierAt(lx, lz)) return { x: lx, z: lz, kind: b ? '울타리' : '차단기' }; }
+      return null;
+    }
+  }
+  return null;
+}
+function startVault(v) { player.vault = { x0: player.pos.x, z0: player.pos.y, x1: v.x, z1: v.z, t: 0 }; sfx('swing'); }
+function updateVault(dt) {
+  const V = player.vault, pm = player.mesh, T = 0.62; V.t += dt; const k = Math.min(1, V.t / T);
+  player.pos.set(V.x0 + (V.x1 - V.x0) * k, V.z0 + (V.z1 - V.z0) * k);
+  pm.g.position.set(player.pos.x, groundY(player.pos.x, player.pos.y) + Math.sin(k * Math.PI) * 1.15, player.pos.y); pm.g.rotation.y = player.h;
+  animPerson(pm, 0, 0);
+  pm.legL.rotation.x = -1.2 * Math.sin(k * Math.PI); pm.legR.rotation.x = -0.6 * Math.sin(k * Math.PI); if (pm.shinL) { pm.shinL.rotation.x = 1.3 * Math.sin(k * Math.PI); pm.shinR.rotation.x = 0.9 * Math.sin(k * Math.PI); }
+  pm.armL.rotation.x = pm.armR.rotation.x = -1.2 * Math.sin(Math.min(1, k * 1.6) * Math.PI);
+  if (pm.body) pm.body.rotation.x = 0.35 * Math.sin(k * Math.PI);
+  if (k >= 1) { player.vault = null; sfx('step'); }
 }
 // ---- 차 세부: 번호판, 범퍼, 그릴, 사이드미러, 문 틈·손잡이, 휠 아치
 const plateTex = (() => {
@@ -2378,6 +2453,7 @@ const _ca = new THREE.Color(), _cb = new THREE.Color();
 function lerpCol(target, a, b, k) { _ca.set(a); _cb.set(b); target.copy(_ca).lerp(_cb, k); }
 let nightK = 0.5;
 // 밤에 켜지는 것: 가로등 아래 불빛, 차 전조등 불빛
+const coneMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
 const glowMat = new THREE.MeshBasicMaterial({ color: 0xffcf8a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
 const beamGeoN = new THREE.PlaneGeometry(7, 16).rotateX(-Math.PI / 2).translate(0, 0, 8);   // 차 앞 바닥에 비치는 전조등 빛
@@ -2405,12 +2481,46 @@ function updateCarLights() {
   carSpot.target.position.set(c.pos.x + fx * 16, 0.3, c.pos.y + fz * 16);
 }
 {
-  const Lt = LAMPS, pool = new THREE.InstancedMesh(new THREE.CircleGeometry(5.5, 18).rotateX(-Math.PI / 2), glowMat, Lt.length);
-  const o = new THREE.Object3D();
-  Lt.forEach((l, n) => { o.position.set(l.hx, 0.06, l.hz); o.updateMatrix(); pool.setMatrixAt(n, o.matrix); });
+  const Lt = LAMPS, o = new THREE.Object3D();
+  {   // 바닥 빛 웅덩이: 가운데가 밝고 가장자리로 갈수록 부드럽게 사라진다 (나트륨등 주황빛)
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    if (g && g.createRadialGradient) {
+      const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,226,170,1)'); gr.addColorStop(0.18, 'rgba(255,214,150,0.8)'); gr.addColorStop(0.45, 'rgba(255,196,120,0.38)'); gr.addColorStop(0.75, 'rgba(255,180,100,0.1)'); gr.addColorStop(1, 'rgba(255,170,90,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128); glowMat.map = new THREE.CanvasTexture(c); glowMat.color.set(0xffffff); glowMat.needsUpdate = true;
+    }
+  }
+  const pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2), glowMat, Lt.length);
+  Lt.forEach((l, n) => { o.position.set(l.hx, 0.07, l.hz); o.updateMatrix(); pool.setMatrixAt(n, o.matrix); });
   pool.renderOrder = 2; scene.add(pool);
+  {   // 빛기둥: 등 아래로 퍼지는 아주 옅은 빛 (위가 진하고 아래로 사라진다)
+    const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d');
+    if (g && g.createLinearGradient) { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,220,160,1)'); gr.addColorStop(0.35, 'rgba(255,210,150,0.35)'); gr.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, 4, 64); coneMat.map = new THREE.CanvasTexture(c); coneMat.needsUpdate = true; }
+    const cone = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 4.2, 8.0, 18, 1, true), coneMat, Lt.length);
+    Lt.forEach((l, n) => { o.position.set(l.hx, 4.15, l.hz); o.updateMatrix(); cone.setMatrixAt(n, o.matrix); });
+    cone.renderOrder = 3; scene.add(cone);
+  }
 }
 const lampMat = E('#fff1d0', 1.4);
+// 가까운 가로등 몇 개는 진짜 스포트라이트로 차·사람·벽을 비춘다 (멀수록 서서히 약해져 갑자기 켜지지 않는다)
+const lampSpots = [];
+for (let k = 0; k < 6; k++) { const sl = new THREE.SpotLight(0xffd39a, 0, 24, 0.95, 0.75, 1.6); sl.castShadow = false; scene.add(sl, sl.target); lampSpots.push(sl); }
+let lampSpotT = 0, lampNear = [];
+function updateLampSpots(dt) {
+  const k = clamp((nightK - 0.25) / 0.6, 0, 1);
+  lampSpotT -= dt;
+  if (lampSpotT <= 0) {
+    lampSpotT = 0.4;
+    lampNear = LAMPS.filter(l => !l.broken && Math.abs(l.hx - camT.x) < 60 && Math.abs(l.hz - camT.z) < 60).sort((a, b) => Math.hypot(a.hx - camT.x, a.hz - camT.z) - Math.hypot(b.hx - camT.x, b.hz - camT.z)).slice(0, lampSpots.length);
+  }
+  lampSpots.forEach((sl, n) => {
+    const l = lampNear[n];
+    if (!l || k <= 0) { sl.intensity = 0; return; }
+    const d = Math.hypot(l.hx - camT.x, l.hz - camT.z), fade = clamp(1 - (d - 28) / 22, 0, 1);
+    sl.position.set(l.hx, 8.1, l.hz); sl.target.position.set(l.hx + (l.ax || 0) * 1.2, 0, l.hz + (l.az || 0) * 1.2);
+    sl.intensity += (2.3 * k * fade - sl.intensity) * Math.min(1, dt * 6);
+  });
+}
 function updateDayNight(dt) {
   dayTime = (dayTime + dt / DAY_LEN) % 1;
   const h = dayTime * 24;
@@ -2431,7 +2541,8 @@ function updateDayNight(dt) {
   lampMat.emissiveIntensity = 0.25 + 1.5 * nightK;
   window.__lampLens.emissiveIntensity = 0.12 + 1.7 * nightK;
   HEAD.emissiveIntensity = 0.45 + 0.95 * nightK;
-  glowMat.opacity = 0.2 * Math.max(0, nightK - 0.2) / 0.8;
+  glowMat.opacity = 0.5 * Math.max(0, nightK - 0.2) / 0.8;
+  coneMat.opacity = 0.07 * Math.max(0, nightK - 0.3) / 0.7;
   beamMat.opacity = 0.3 * Math.max(0, nightK - 0.2) / 0.8;
   riverMat.emissiveIntensity = 0.3 + 0.5 * nightK;
 }
@@ -3210,13 +3321,13 @@ function placeJoyHome() { const j = $('joy'); j.style.left = Math.max(110, inner
 function touchUpdate() {
   if (!isTouch) return;
   const T = $('touch'), busy = state !== 'play' || mapOpen || shopOpen || wheelOpen || net.chatOpen || netPanelOpen || (inside.on && inside.phase !== 'walk' && inside.phase !== 'sit');
-  T.hidden = state === 'title'; T.classList.toggle('off', busy);
+  T.hidden = state === 'title'; T.classList.toggle('off', busy); if (busy && touchUI.drive) document.body.classList.remove('driving'); else if (touchUI.drive) document.body.classList.add('driving');
   document.body.classList.toggle('playing', state === 'play');
   if (busy) { if (joy.id !== null || joy.x || joy.y) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on'); } return; }
   const pc = player.inCar, inRoom = inside.on;
   const drive = !!pc && !player.act;
   if (drive !== touchUI.drive) {   // 운전 모드로 바뀌면 조이스틱·발 버튼을 숨기고 운전 버튼을 띄운다
-    touchUI.drive = drive; T.classList.toggle('drive', drive);
+    touchUI.drive = drive; T.classList.toggle('drive', drive); document.body.classList.toggle('driving', drive);
     for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyK']) keys[k] = false;
     joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on');
     document.querySelectorAll('.tb.down').forEach(b => b.classList.remove('down'));
@@ -3274,8 +3385,8 @@ $('btnSound').addEventListener('click', () => { initAudio(); toggleMute(); });
 $('btnMap').addEventListener('click', () => { if (mapOpen) closeMap(); else openMap(); });
 $('btnHelp').addEventListener('click', togglePause);
 $('btnResume').addEventListener('click', togglePause);
-document.querySelectorAll('.gfx button').forEach(b => {
-  const sync = () => document.querySelectorAll('.gfx button').forEach(o => o.setAttribute('aria-pressed', String(+o.dataset.pix === PIX)));
+document.querySelectorAll('.gfx button[data-pix]').forEach(b => {
+  const sync = () => document.querySelectorAll('.gfx button[data-pix]').forEach(o => o.setAttribute('aria-pressed', String(+o.dataset.pix === pixPref)));
   b.addEventListener('click', () => { pixPref = +b.dataset.pix; try { localStorage.setItem('neonseoul-pix2', pixPref); } catch (e) {} resize(); sync(); });
   sync();
 });
@@ -5449,8 +5560,8 @@ function updatePlayerFoot(dt, ix, iz, run) {
   // hints
   let near = false;
   for (const c of cars) if (c.alive && c.burnT <= 0 && Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y) < 4.2) { near = c; break; }
-  const sh = nearShop(), lmg = !sh && nearLandmarkGate(), cat = !sh && !lmg && nearestCat(1.7), bld = !sh && !lmg && !near && !cat && buildingAhead();
-  setText(hud.hint, 'hint', sh ? `E: ${sh.title} 들어가기` : lmg ? `E: ${lmg.label} 들어가서 구경하기` : cat ? 'E: 고양이 쓰다듬기' : near ? (near.locked && !near.driver ? (isTouch ? '탑승 버튼: 잠긴 문 따기' : 'E: 잠긴 문 따기') : isTouch ? '탑승 버튼: 차 타기' : 'E: 차 타기') : bld ? `E: ${bld.label} 들어가기` : '');
+  const sh = nearShop(), lmg = !sh && nearLandmarkGate(), cat = !sh && !lmg && nearestCat(1.7), vlt = !sh && !lmg && !cat && vaultSpot(), bld = !sh && !lmg && !near && !cat && !vlt && buildingAhead();
+  setText(hud.hint, 'hint', sh ? `E: ${sh.title} 들어가기` : lmg ? `E: ${lmg.label} 들어가서 구경하기` : cat ? 'E: 고양이 쓰다듬기' : vlt ? `E: ${vlt.kind} 넘기` : near ? (near.locked && !near.driver ? (isTouch ? '탑승 버튼: 잠긴 문 따기' : 'E: 잠긴 문 따기') : isTouch ? '탑승 버튼: 차 타기' : 'E: 차 타기') : bld ? `E: ${bld.label} 들어가기` : '');
 }
 
 // ============ Peds ============
@@ -7373,9 +7484,10 @@ function update(dt) {
     else if (player.inCar) startExit();
     else if (nearLandmarkGate()) { const g = nearLandmarkGate(); enterInside('lm_' + g.key, null, { ret: { x: g.x, z: g.z + 1, h: 0 } }); }
     else { const ct = nearestCat(1.7), bd = !ct && buildingAhead(); let carNear = false; for (const c of cars) if (c.alive && Math.hypot(c.pos.x - player.pos.x, c.pos.y - player.pos.y) < 4.2) carNear = true;
-      if (ct && !player.swim) petCat(ct); else if (bd && !carNear && !player.swim) enterInside(bd.kind, null, bd); else enterCar(); } }
+      const vs = !ct && vaultSpot(); if (vs) startVault(vs); else if (ct && !player.swim) petCat(ct); else if (bd && !carNear && !player.swim) enterInside(bd.kind, null, bd); else enterCar(); } }
   const shiftK = kd('ShiftLeft', 'ShiftRight');
-  if (player.act) { updateCarAction(dt); staminaUse(dt, false); }
+  if (player.vault) { updateVault(dt); staminaUse(dt, false); }
+  else if (player.act) { updateCarAction(dt); staminaUse(dt, false); }
   else if (player.seat) { updateSeat(dt); staminaUse(dt, false); }
   else if (playing && !player.inCar) {
     const ix = clamp((right ? 1 : 0) - (left ? 1 : 0) + joy.x, -1, 1), iz = clamp((down ? 1 : 0) - (up ? 1 : 0) + joy.y, -1, 1);
@@ -7467,7 +7579,7 @@ function update(dt) {
   updateWaypoint();
   updateBullets(dt);
   updateParticles(dt);
-  updateGunFx(dt); updateCarAlarms(dt); updateBarriers(dt);
+  updateGunFx(dt); updateCarAlarms(dt); updateBarriers(dt); updateLampSpots(dt); updateBuildingFade();
   updatePickups(dt);
   if (playing) {
     updateTaxiJob(dt);
@@ -7686,7 +7798,7 @@ function frame(now) {
   else if (state === 'title') titleUpdate(dt);
   else if ((state === 'play' || state === 'down') && !mapOpen && !shopOpen) update(dt);
   touchUpdate();
-  if (composer && PIX < 3) composer.render(); else renderer.render(scene, camera);
+  if (composer && !pixMode) composer.render(); else renderer.render(scene, camera);
 }
 setTouchMode(touchPref);
 requestAnimationFrame(frame);
