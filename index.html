@@ -530,6 +530,16 @@ window.__wsRoomMake = (url) => new Promise((resolve) => {
 if (typeof location !== 'undefined' && /onrender\.com$|^localhost|^127\./.test(location.hostname)) window.__wsRoom = () => window.__wsRoomMake((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
 
 </script>
+<script>
+// 오류가 나면 화면에 짧게 보여 준다 (원인을 알려 주기 쉽게)
+window.addEventListener('error', (e) => {
+  if (window.__errShown) return; window.__errShown = true;
+  const t = document.createElement('div');
+  t.textContent = '오류: ' + (e.message || '알 수 없음') + (e.lineno ? ' (줄 ' + e.lineno + ')' : '');
+  t.style.cssText = 'position:fixed;left:8px;bottom:8px;right:8px;background:rgba(120,0,20,.92);color:#fff;padding:8px 10px;font:13px sans-serif;z-index:999;border-radius:6px';
+  (document.body || document.documentElement).appendChild(t); setTimeout(() => t.remove(), 15000);
+});
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
@@ -842,7 +852,11 @@ function inRing(x, z, p = 0) {   // p > 0 이면 안쪽으로, p < 0 이면 바�
   for (let x = RW0 - 10; x < WATER_X - 4; x += 9) { if (r() < 0.8) tree(x, RN0 - 6 - rr(0, 16)); if (r() < 0.8) tree(x, RS1 + 6 + rr(0, 16)); }
 }
 const canvas = $('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const LOW_GPU = (matchMedia && matchMedia('(pointer: coarse)').matches) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');   // 휴대폰·태블릿: 가볍게
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); }
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const t = document.createElement('div'); t.textContent = '그래픽 메모리가 모자라 화면이 멈췄어요. 새로고침해 주세요. (메뉴에서 화질을 \'픽셀\'로 바꾸면 가벼워져요)'; t.style.cssText = 'position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#170b2e;color:#fff;padding:14px 18px;border:2px solid #ff4fa3;z-index:99;font-size:17px;max-width:80vw;text-align:center'; document.body.appendChild(t); });
 renderer.setPixelRatio(1);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -857,7 +871,7 @@ function resize() {
   const w = innerWidth, h = innerHeight, sdpr = window.devicePixelRatio || 1;
   pixMode = pixPref === 3; PIX = pixMode ? 2 : 1;
   // 선명: 고해상도 화면에선 최대 1.5배로 촘촘하게 / 픽셀: 화면 픽셀 2~3개를 한 칸으로 (예전 레트로보다 작은 픽셀)
-  const scale = pixMode ? sdpr / (sdpr >= 2 ? 3 : 2) : Math.min(1.5, sdpr);
+  const scale = pixMode ? sdpr / (sdpr >= 2 ? 3 : 2) : Math.min(LOW_GPU ? 1.25 : 1.5, sdpr);
   const rw = Math.ceil(w * scale), rh = Math.ceil(h * scale);
   renderer.setSize(rw, rh, false);
   if (composer) { composer.setSize(rw, rh); bloomPass.resolution.set(Math.ceil(rw / 2), Math.ceil(rh / 2)); }
@@ -883,7 +897,7 @@ function placeSun(cx, cz) {   // 그림자 지도를 텍셀 단위로 맞춰 움
 try {
   if (THREE.EffectComposer && THREE.UnrealBloomPass && THREE.RenderPass) {
     let rt;   // 블룸을 거쳐도 가장자리가 매끈하게 (WebGL2 멀티샘플)
-    if (renderer.capabilities && renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) { rt = new THREE.WebGLMultisampleRenderTarget(innerWidth, innerHeight, { format: THREE.RGBAFormat }); rt.samples = 4; }
+    if (!LOW_GPU && renderer.capabilities && renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) { rt = new THREE.WebGLMultisampleRenderTarget(innerWidth, innerHeight, { format: THREE.RGBAFormat }); rt.samples = 4; }
     composer = rt ? new THREE.EffectComposer(renderer, rt) : new THREE.EffectComposer(renderer);
     composer.addPass(new THREE.RenderPass(scene, camera));
     bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.78);
@@ -2504,7 +2518,7 @@ function updateCarLights() {
 const lampMat = E('#fff1d0', 1.4);
 // 가까운 가로등 몇 개는 진짜 스포트라이트로 차·사람·벽을 비춘다 (멀수록 서서히 약해져 갑자기 켜지지 않는다)
 const lampSpots = [];
-for (let k = 0; k < 6; k++) { const sl = new THREE.SpotLight(0xffd39a, 0, 24, 0.95, 0.75, 1.6); sl.castShadow = false; scene.add(sl, sl.target); lampSpots.push(sl); }
+for (let k = 0; k < (LOW_GPU ? 2 : 6); k++) { const sl = new THREE.SpotLight(0xffd39a, 0, 24, 0.95, 0.75, 1.6); sl.castShadow = false; scene.add(sl, sl.target); lampSpots.push(sl); }
 let lampSpotT = 0, lampNear = [];
 function updateLampSpots(dt) {
   const k = clamp((nightK - 0.25) / 0.6, 0, 1);
