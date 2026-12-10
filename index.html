@@ -169,6 +169,21 @@ body.touch #mmBars{display:none}
 #tbIgn{right:150px;bottom:166px;width:58px;height:58px;background:rgba(255,138,30,.95);font-size:13px;animation:tbPulse 1s ease-in-out infinite}
 #guide{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(8,4,20,.55);pointer-events:auto}
 #guide[hidden]{display:none}
+#questDlg{position:fixed;inset:0;z-index:72;display:grid;place-items:center;pointer-events:none}
+#questDlg[hidden]{display:none}
+#questDlg .qcard{pointer-events:auto;width:min(420px,calc(100vw - 32px));background:rgba(14,8,34,.66);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:2px solid rgba(255,255,255,.22);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.45);padding:18px 22px 16px;font-family:"Do Hyeon",sans-serif;color:#f4f0ff;text-align:center;animation:qIn .18s ease-out}
+@keyframes qIn{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+#questDlg .qtag{font-size:13px;letter-spacing:.08em;color:#9fe8ff;opacity:.9}
+#questDlg h2{margin:4px 0 8px;font-size:26px;font-weight:400;color:var(--dusk-3,#ffd23f)}
+#questDlg .qline{font-size:16px;line-height:1.45;margin:0 0 10px;color:#fff}
+#questDlg .qgoal{font-size:14px;color:#d8ccf2;margin:0 0 6px;line-height:1.5}
+#questDlg .qrew{font-size:16px;color:#7dffb0;margin:4px 0 14px}
+#questDlg .qbtns{display:flex;gap:12px;justify-content:center}
+#questDlg button{font:inherit;font-size:18px;min-width:116px;padding:8px 16px;border-radius:10px;border:2px solid rgba(0,0,0,.6);cursor:pointer;color:#fff}
+#questDlg #qAccept{background:rgba(51,168,82,.9)}
+#questDlg #qDecline{background:rgba(120,110,140,.75)}
+#questDlg button:hover,#questDlg button:focus-visible{filter:brightness(1.15);outline:2px solid #fff}
+#questDlg kbd{font:inherit;font-size:12px;opacity:.75;margin-left:4px}
 #guide .gcard{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;background:var(--deep,#1a0f33);border:3px solid #000;box-shadow:6px 6px 0 #000;padding:18px 20px;font-family:"Do Hyeon",sans-serif;color:#f4f0ff}
 #guide h2{margin:0 0 10px;font-size:24px;font-weight:400;color:var(--dusk-3,#ffd23f)}
 #guide ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}
@@ -456,6 +471,11 @@ body.touch #lockHint{display:none}
 </div>
 
 <div id="camFlash" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:40"></div>
+<div id="questDlg" hidden role="dialog" aria-label="임무 의뢰"><div class="qcard">
+  <div class="qtag" id="qTag">임무 의뢰</div><h2 id="qTitle"></h2>
+  <p class="qline" id="qLine"></p><p class="qgoal" id="qGoal"></p><p class="qrew" id="qRew"></p>
+  <div class="qbtns"><button id="qAccept" type="button">수락<kbd>E</kbd></button><button id="qDecline" type="button">거절<kbd>Esc</kbd></button></div>
+</div></div>
 <div id="guide" hidden role="dialog" aria-label="조작 안내"><div class="gcard">
   <h2>조작 안내</h2>
   <ul>
@@ -2421,8 +2441,19 @@ function signBoard(text, bg, x, y, z, w = 2.4, h = 0.6, ry = 0) { const sg = new
     signBoard('네온 오피스텔', '#2de2e6', so.x, 1.1, fz + 6.1, 2.6, 0.5);
     mk(box(2.8, 0.2, 0.6), M('#5a5f6a'), so.x, 0.95, fz + 6.1);
     // 지하주차장 경사로 (건물 옆, 오른쪽)
-    const rx = so.x + so.w / 2 + 2.6; addDriveway(rx, so.z - so.d / 2 + 2, z1, 4.2, '#2a2830');
-    mk(box(4.6, 0.6, 0.3), M('#2a2d38'), rx, 2.9, so.z - so.d / 2 + 2.2); signBoard('지하주차장 P · 높이 2.3m', '#2d8cff', rx, 2.9, so.z - so.d / 2 + 2.4, 4.2, 0.5);
+    const rx = so.x + so.w / 2 + 2.6, zb = so.z - so.d / 2 + 2, zm = zb + 6.5; addDriveway(rx, zm, z1, 4.2, '#2a2830');
+    // 경사로 입구: 콘크리트 벽·지붕으로 막힌 터널, 안쪽은 어둡게 내려간다 (전엔 기둥 없는 간판만 떠 있어 속이 비쳐 보였다)
+    const conc = M('#9a9ea6'), dark = new THREE.MeshBasicMaterial({ color: 0x0b0b10 }), liner = M('#23252c');
+    for (const sx of [-1, 1]) { mk(box(0.45, 3.4, 6.5), conc, rx + sx * 2.3, 0.39 + 1.7, zb + 3.25); mk(box(0.06, 3.0, 6.4), liner, rx + sx * 2.05, 0.39 + 1.5, zb + 3.25, scene, false); }
+    mk(box(5.05, 0.5, 6.7), conc, rx, 0.39 + 3.4 + 0.25, zb + 3.3); mk(box(4.1, 0.06, 6.4), liner, rx, 0.39 + 3.37, zb + 3.25, scene, false);
+    mk(box(4.6, 0.25, 6.7), M('#3f8f5a'), rx, 0.39 + 3.9 + 0.12, zb + 3.3, scene, false);   // 지붕 위 화단
+    mk(box(4.1, 3.4, 0.2), dark, rx, 0.39 + 1.7, zb + 0.1, scene, false);   // 깊은 안쪽 (빛이 닿지 않음)
+    mk(box(4.1, 0.03, 3.3), M('#202026'), rx, 0.41, zm - 1.65, scene, false); mk(box(4.1, 0.03, 3.2), new THREE.MeshBasicMaterial({ color: 0x101014 }), rx, 0.415, zb + 1.6, scene, false);   // 안으로 갈수록 어두운 바닥
+    for (let k = 0; k < 3; k++) mk(box(4.0, 0.05, 0.12), E('#ffd23f', 0.5), rx, 0.39 + 3.33, zb + 1.2 + k * 2, scene, false);   // 천장 조명
+    mk(box(4.6, 0.6, 0.3), M('#2a2d38'), rx, 0.39 + 3.1, zm + 0.05); signBoard('지하주차장 P · 높이 2.3m', '#2d8cff', rx, 0.39 + 3.1, zm + 0.22, 4.2, 0.5);
+    { const bar = mk(box(4.0, 0.16, 0.16), M('#ffd23f'), rx, 0.39 + 2.3, zm + 0.5, scene, false); for (let k = 0; k < 5; k++) mk(box(0.4, 0.17, 0.17), M('#111'), rx - 1.6 + k * 0.8, 0.39 + 2.3, zm + 0.5, scene, false); }   // 높이 제한 막대
+    for (const sx of [-1, 1]) addBox(rx + sx * 2.3 - 0.25, zb, rx + sx * 2.3 + 0.25, zm, 'wall');
+    addBox(rx - 2.1, zb, rx + 2.1, zb + 3.2, 'wall');   // 안쪽 깊은 곳은 들어갈 수 없다
   }
   const ho = G('hospital');
   if (ho && ho.blk) {   // 병원: 정문 보행로 + 응급실 진입로(차양 + 빨간 간판) + 구급차
@@ -4459,6 +4490,7 @@ addEventListener('keydown', (e) => {
   if (netPanelOpen) { if (['KeyO', 'Escape'].includes(e.code)) toggleNetPanel(false); return; }
   if (e.code === 'Backspace') { e.preventDefault(); if (!e.repeat && (phoneOpen || (state === 'play' && !wheelOpen && !shopOpen))) { if (mapOpen) closeMap(); togglePhone(); } return; }
   if (guideOpen) { e.preventDefault(); if (['Enter', 'Escape', 'Space', 'NumpadEnter'].includes(e.code)) closeGuide(); return; }
+  if (questOpen) { e.preventDefault(); if (e.repeat) return; if (['Enter', 'NumpadEnter', 'KeyE', 'KeyY', 'Space'].includes(e.code)) acceptQuest(); else if (['Escape', 'KeyN', 'Backspace'].includes(e.code)) declineQuest(); return; }
   if (phoneOpen) { if (e.code === 'Escape') { e.preventDefault(); if (phoneApp) phoneHome(); else togglePhone(false); } return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
   if (wheelOpen) { wheelKey(e); return; }
@@ -4493,6 +4525,7 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   initAudio();
   if (e.pointerType === 'mouse' && fpsActive() && !isLocked()) lockMouse();
+  if (questOpen || guideOpen) return;
   if (e.pointerType === 'mouse' && e.button === 0) { mouseDown = true; ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); mouseT = gtime; }
 });
 addEventListener('pointerup', () => { mouseDown = false; });
@@ -4589,7 +4622,7 @@ function placeJoyHome() { const j = $('joy'); j.style.left = Math.max(110, inner
 }
 function touchUpdate() {
   if (!isTouch) return;
-  const T = $('touch'), busy = state !== 'play' || phoneOpen || guideOpen || mapOpen || shopOpen || wheelOpen || net.chatOpen || netPanelOpen || (inside.on && inside.phase !== 'walk' && inside.phase !== 'sit');
+  const T = $('touch'), busy = state !== 'play' || phoneOpen || guideOpen || questOpen || mapOpen || shopOpen || wheelOpen || net.chatOpen || netPanelOpen || (inside.on && inside.phase !== 'walk' && inside.phase !== 'sit');
   T.hidden = state === 'title'; T.classList.toggle('off', busy); if (busy && touchUI.drive) document.body.classList.remove('driving'); else if (touchUI.drive) document.body.classList.add('driving');
   document.body.classList.toggle('playing', state === 'play');
   if (busy) { if (joy.id !== null || joy.x || joy.y) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on'); } return; }
@@ -4773,9 +4806,29 @@ function insideMatchesStart(m) {
   if (st.room) return inside.room && inside.room.theme === st.room;
   return !!(inside.sh && inside.sh.key === st.shop);
 }
-function tryStartMission() {
+let questOpen = false;
+function tryStartMission() {   // 임무 의뢰 창을 띄운다 (수락해야 시작)
+  if (mission.active || mission.idx >= MISSIONS.length || questOpen) return questOpen;
+  const m = MISSIONS[mission.idx]; if (!insideMatchesStart(m)) return false;
+  const talk = m.steps.find(st => st.type === 'talk'), goals = m.steps.filter(st => st.text).map(st => st.text);
+  $('qTag').textContent = `임무 의뢰 · ${mission.idx + 1} / ${MISSIONS.length}`; $('qTitle').textContent = m.title;
+  $('qLine').textContent = talk ? talk.lines[0] : '';
+  $('qGoal').textContent = goals.length ? '할 일: ' + goals.slice(0, 3).join(' → ') + (goals.length > 3 ? ' …' : '') : '';
+  $('qRew').textContent = `보상 ₩${m.reward.toLocaleString()}` + (m.gives && m.gives.length ? ' + 아이템' : '');
+  questOpen = true; $('questDlg').hidden = false; for (const k in keys) keys[k] = false; mouseDown = false;
+  if (document.exitPointerLock && isLocked && isLocked()) document.exitPointerLock();
+  sfx('ding'); setTimeout(() => { const b = $('qAccept'); if (b && b.focus) b.focus({ preventScroll: true }); }, 30);
+  return true;
+}
+function closeQuest() { questOpen = false; $('questDlg').hidden = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+function acceptQuest() {
+  if (!questOpen) return false; closeQuest();
   if (mission.active || mission.idx >= MISSIONS.length) return false;
   const m = MISSIONS[mission.idx]; if (!insideMatchesStart(m)) return false;
+  startMission(m); return true;
+}
+function declineQuest() { if (!questOpen) return; closeQuest(); sfx('click'); say('나중에 다시 말을 걸면 의뢰를 받을 수 있다.'); }
+function startMission(m) {
   mission.active = true; mission.step = 0; mission.shop = inside.sh || null; sfx('pickup');
   banner(m.title, `임무 ${mission.idx + 1} / ${MISSIONS.length}`, 'var(--sea)', 2.5);
   startStep(); return true;
@@ -5236,6 +5289,9 @@ function closeGuide() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); sfx('click');
 }
 $('guideOk').addEventListener('click', closeGuide);
+$('qAccept').addEventListener('click', (e) => { e.stopPropagation(); acceptQuest(); });
+$('qDecline').addEventListener('click', (e) => { e.stopPropagation(); declineQuest(); });
+$('questDlg').addEventListener('pointerdown', (e) => e.stopPropagation());
 $('guide').addEventListener('pointerdown', (e) => e.stopPropagation());
 // ============ 휴대폰 (Backspace) ============
 let phoneOpen = false, phoneApp = null, phoneT = 0;
@@ -8155,8 +8211,9 @@ function buildCockpit(c) {
     if (bp && typeof bp.width === 'number') {
       const hw = bp.width / 2 - 0.05, gp = glass && glass.geometry.parameters;
       const bodyTop = body.position.y + bp.height / 2;
-      const belt = gp ? Math.min(bodyTop, glass.position.y - gp.height / 2) : bodyTop;
-      const roof = c.type === 'convertible' ? null : gp ? glass.position.y + gp.height / 2 + 0.02 : ey + 0.4;
+      let belt = gp ? Math.min(bodyTop, glass.position.y - gp.height / 2) : bodyTop;
+      let roof = c.type === 'convertible' ? null : gp ? glass.position.y + gp.height / 2 + 0.02 : ey + 0.4;
+      belt = Math.min(belt, ey - 0.3); if (roof) roof = Math.max(roof, ey + 0.42);   // 창이 눈높이를 충분히 덮게 (장갑차처럼 앞유리가 좁은 차에서 틈으로만 보이던 문제)
       const floor = Math.max(0.3, ey - (st === 'car' ? 1.05 : 1.25));
       const dz = ez + (st === 'bus' ? 0.85 : 0.72), dy = ey - (st === 'bus' ? 0.55 : 0.47);
       const front = dz - 0.05, rear = st === 'truck' ? ez - 0.75 : z0 + 0.35, len = front - rear, mid = (front + rear) / 2;
@@ -8212,7 +8269,7 @@ function buildCockpit(c) {
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 5; } });
   c.parts.ch.add(g); g.visible = false;
   // 1인칭: 눈앞을 가리는 바깥 유리판(불투명)을 숨긴다 — 장갑차는 눈이 차체 안쪽이라 앞유리 뒷면이 시야를 막았다
-  ck.ext = c.parts.ch.children.filter(o => o.isMesh && (o.material === GLASS || o.material === CRACK_GLASS) && o.position.z > ez && o.position.z - ez < 2.2 && Math.abs(o.position.y - ey) < 0.7);
+  { const gl = c.parts.ch.children.filter(o => o.isMesh && (o.material === GLASS || o.material === CRACK_GLASS) && o.position.z > ez && o.position.z - ez < 2.2 && Math.abs(o.position.y - ey) < 0.7); ck.ext = (ck.ext || []).concat(gl.filter(o => !(ck.ext || []).includes(o))); }   // 바깥 차체 숨김 목록은 그대로 두고 유리만 더한다
   return ck;
 }
 const _hw = new THREE.Vector3(), _sw = new THREE.Vector3(), _el = new THREE.Vector3(), _sl = new THREE.Vector3(), _hl = new THREE.Vector3();
@@ -9116,6 +9173,7 @@ function closeInsideMenu() {   // 메뉴를 닫으면 자리에서 일어난다
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 function leaveInside() {
+  if (questOpen) closeQuest();
   if (inside.phase === 'leave') return;
   if (shopOpen) { shopOpen = null; shopEl.hidden = true; }
   if (inside.food) { scene.remove(inside.food); inside.food = null; }
