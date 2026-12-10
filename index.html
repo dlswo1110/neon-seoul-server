@@ -163,6 +163,20 @@ button:focus-visible{outline:3px solid var(--dusk-3);outline-offset:3px}
 #tbIgn{right:150px;bottom:166px;width:58px;height:58px;background:rgba(255,138,30,.95);font-size:13px;animation:tbPulse 1s ease-in-out infinite}
 #tbar{position:absolute;left:50%;top:calc(6px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
 #tbar button{background:var(--panel);border:2px solid rgba(255,255,255,.35);padding:5px 10px;font-size:14px;border-radius:6px;touch-action:manipulation}
+#dpad,#gpad{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom,0px));pointer-events:none}
+#dpad{left:calc(14px + env(safe-area-inset-left,0px));display:flex;gap:14px}
+#gpad{right:calc(12px + env(safe-area-inset-right,0px));width:300px;height:230px}
+#touch:not(.drive) #dpad,#touch:not(.drive) #gpad,#touch.drive #tpad,#touch.drive #joyZone,#touch.drive #joy{display:none}
+#touch.off #dpad,#touch.off #gpad{display:none}
+.db{position:relative;width:92px;height:92px;border-radius:18px;font-size:34px;background:rgba(255,255,255,.72)}
+#gpad .tb{border-radius:16px}
+#dGas{right:0;bottom:0;width:96px;height:150px;background:rgba(125,255,155,.92);font-size:20px}
+#dBrake{right:108px;bottom:0;width:96px;height:96px;background:rgba(255,79,110,.92);font-size:18px}
+#dExit{right:108px;bottom:108px;width:96px;height:62px;background:rgba(45,226,230,.92);font-size:15px}
+#dHorn{right:0;bottom:162px;width:96px;height:62px;background:rgba(255,210,63,.92);font-size:16px}
+#dFire{right:216px;bottom:0;width:72px;height:72px;background:rgba(255,79,163,.9);font-size:14px}
+#dIgn{right:216px;bottom:84px;width:72px;height:62px;background:rgba(255,138,30,.95);font-size:14px;animation:tbPulse 1s ease-in-out infinite}
+#dCam{right:216px;bottom:158px;width:72px;height:50px;background:rgba(255,255,255,.6);font-size:12px}
 #rotHint{display:none;position:fixed;left:50%;top:40%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--sea);padding:8px 14px;font-size:16px;z-index:4;pointer-events:none;text-align:center}
 @media (orientation:portrait){ body.touch.playing #rotHint{display:block;animation:rotFade 5s forwards} }
 @keyframes rotFade{0%,80%{opacity:1}100%{opacity:0}}
@@ -396,6 +410,16 @@ body.touch #lockHint{display:none}
     <button type="button" class="tb" id="tbWpn">무기</button>
     <button type="button" class="tb" id="tbCam">시점</button>
     <button type="button" class="tb" id="tbIgn" hidden>시동</button>
+  </div>
+  <div id="dpad"><button type="button" class="tb db" id="dLeft" aria-label="왼쪽">◀</button><button type="button" class="tb db" id="dRight" aria-label="오른쪽">▶</button></div>
+  <div id="gpad">
+    <button type="button" class="tb" id="dGas">엑셀</button>
+    <button type="button" class="tb" id="dBrake">브레이크<br>후진</button>
+    <button type="button" class="tb" id="dExit">내리기</button>
+    <button type="button" class="tb" id="dHorn">경적</button>
+    <button type="button" class="tb" id="dFire">발사</button>
+    <button type="button" class="tb" id="dIgn" hidden>시동</button>
+    <button type="button" class="tb" id="dCam">시점</button>
   </div>
 </div>
 <div id="rotHint">📱 가로로 돌리면 더 넓게 보여요</div>
@@ -2201,7 +2225,7 @@ function makeCarMesh(type, color) {
   const dd = DOOR[type] || [1.0, 0.95, 1.35, 0.85, 0.62, 1.0, 0.45, 0.1];
   const dside = Math.sign(dd[0]);
   {
-    const dpiv = new THREE.Group(); dpiv.position.set(dd[0], 0, dd[1]); ch.add(dpiv);
+    const dpiv = new THREE.Group(); dpiv.position.set(dd[0] - dside * 0.06, 0, dd[1]); dpiv.visible = false; ch.add(dpiv);
     const dmat = type === 'police' || type === 'ambulance' || type === 'cargo' ? M('#f6f6f8') : type === 'porter' ? M('#2b5fd9') : type === 'firetruck' ? M('#d6271f') : type === 'minibus' ? M('#33a852') : M(color);
     if (!['scooter', 'bike', 'boat', 'policebike', 'tank'].includes(type)) mk(G3(0.08, dd[4], dd[2]), dmat, dside * 0.05, dd[3], -dd[2] / 2, dpiv, false);
     if (type === 'bus' || type === 'minibus') mk(G3(0.06, 1.5, dd[2] * 0.8), GLASS, dside * 0.06, dd[3] + 0.3, -dd[2] / 2, dpiv, false);
@@ -2315,6 +2339,7 @@ function syncCar(c, dt) {
   g.rotation.y = c.h;
   P.ch.position.y = s.heave;
   P.ch.rotation.set(s.pitch, 0, s.roll);
+  if (c.tipped) { P.ch.rotation.z = c.tipped; P.ch.position.y = s.heave - 0.25; }
   // 바퀴: 자기 노면 높이에 붙고, 차체가 들리면 서스펜션이 늘어나 조금 따라 내려간다
   P.pivots.forEach((pv, n) => {
     const bodyAt = s.heave - pv.position.z * Math.sin(s.pitch) + pv.position.x * Math.sin(s.roll);
@@ -2323,7 +2348,7 @@ function syncCar(c, dt) {
   });
   for (const f of P.fronts) f.rotation.y = (c.steerA || 0) * 0.5;
   for (const w of P.wheels) w.rotation.x += (c.lock ? 0 : c.fs) * dt / c.wr;   // 급브레이크 때 바퀴가 잠김
-  if (P.door) P.door.piv.rotation.y = -P.door.side * 1.15 * P.door.amt;
+  if (P.door) { P.door.piv.rotation.y = -P.door.side * 1.15 * P.door.amt; P.door.piv.visible = P.door.amt > 0.02; }
   if (P.rider) P.rider.g.visible = !!c.driver && c.alive && !(c === player.inCar && camMode === 2);
   if (P.bikeRider && c.driver) { c.pedal = (c.pedal || 0) + Math.max(0, c.fs) * dt * 1.6; const a = Math.sin(c.pedal) * 0.75; P.rider.legL.rotation.x = -0.9 + a; P.rider.legR.rotation.x = -0.9 - a; }
   if (P.tail) P.tail.emissiveIntensity = (c.ebrake || c.handbrake || (c.throttle < 0 && c.fs > 0.5)) && c.alive ? 3.2 : 0.5 + 0.8 * nightK;
@@ -3164,6 +3189,16 @@ function placeJoyHome() { const j = $('joy'); j.style.left = Math.max(110, inner
   hold('tbWpn', () => { if (state === 'play' && !player.inCar) openWheel(false); });
   hold('tbCam', () => pressed.add('KeyV'));
   hold('tbIgn', () => pressed.add('KeyR'));
+  // 운전할 때: 왼쪽 방향키, 오른쪽 엑셀·브레이크·내리기·경적
+  hold('dLeft', () => { keys.ArrowLeft = true; }, () => { keys.ArrowLeft = false; });
+  hold('dRight', () => { keys.ArrowRight = true; }, () => { keys.ArrowRight = false; });
+  hold('dGas', () => { keys.ArrowUp = true; }, () => { keys.ArrowUp = false; });
+  hold('dBrake', () => { keys.ArrowDown = true; }, () => { keys.ArrowDown = false; });
+  hold('dExit', () => { keys.KeyE = true; eDown(); }, () => { keys.KeyE = false; eUp(); });
+  hold('dHorn', () => hornOn(), () => hornOff());
+  hold('dFire', ...key('KeyK'));
+  hold('dIgn', () => pressed.add('KeyR'));
+  hold('dCam', () => pressed.add('KeyV'));
   $('tbChat').addEventListener('click', () => { if (state === 'play') openChat(); });
   $('tbMap').addEventListener('click', () => { if (mapOpen) closeMap(); else if (state === 'play') openMap(); });
   $('tbNet').addEventListener('click', () => toggleNetPanel());
@@ -3179,6 +3214,19 @@ function touchUpdate() {
   document.body.classList.toggle('playing', state === 'play');
   if (busy) { if (joy.id !== null || joy.x || joy.y) { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on'); } return; }
   const pc = player.inCar, inRoom = inside.on;
+  const drive = !!pc && !player.act;
+  if (drive !== touchUI.drive) {   // 운전 모드로 바뀌면 조이스틱·발 버튼을 숨기고 운전 버튼을 띄운다
+    touchUI.drive = drive; T.classList.toggle('drive', drive);
+    for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyK']) keys[k] = false;
+    joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; $('joy').classList.remove('on');
+    document.querySelectorAll('.tb.down').forEach(b => b.classList.remove('down'));
+  }
+  if (drive) {
+    $('dIgn').hidden = !(!pc.engineOn && pc.type !== 'bike' && !(pc.crank > 0));
+    $('dGas').textContent = pc.type === 'bike' ? '페달' : '엑셀';
+    $('dExit').textContent = pc.boat ? '내리기\n(물가)' : '내리기';
+    return;
+  }
   // 상황에 맞는 행동 버튼 이름 (힌트에서 가져온다)
   const h = lastHud.hint || '';
   const m = h.match(/^(?:E|탑승 버튼)\s*:\s*(.+)$/);
@@ -4141,7 +4189,21 @@ function boatExit(c) {
   player.inCar = null; player.pos.set(sp.x, sp.z); resolveSkip = 'sea'; resolveCircle(player.pos, 0.5); resolveSkip = null; player.h = Math.atan2(sp.x - c.pos.x, sp.z - c.pos.y);
   player.mesh.g.visible = true; sfx('door'); return true;
 }
-function crashDamage(c, impact, x, z) {
+function knockRider(c, hx, hz, byPlayer) {   // 오토바이·자전거에 탄 사람이 튕겨 나가 넘어진다
+  if (!c.parts || !c.parts.rider || c === player.inCar || !c.driver || c.driver === 'player') return;
+  const dx = c.pos.x - hx, dz = c.pos.y - hz, l = Math.hypot(dx, dz) || 1, f = Math.min(9, 4 + Math.hypot(c.vel.x, c.vel.y) * 0.4);
+  if (c.driver === 'police') {
+    c.crew = 1; c.crewKind = 'police'; deployCops(c);
+    const cop = cops[cops.length - 1]; if (cop) hurtCop(cop, 26, dx / l, dz / l, f);
+  } else {
+    const p = pedAt(c.pos.x, c.pos.y, null); koPed(p, dx / l, dz / l, f, !!byPlayer);
+  }
+  c.driver = null; c.ai = null; c.throttle = 0; c.steer = 0; c.hold = false;
+  c.tipped = (Math.random() < 0.5 ? -1 : 1) * 1.38;   // 오토바이는 옆으로 쓰러진다
+  sfxAt('crash', c.pos.x, c.pos.y, 0.9, 70); puff('pow', c.pos.x, 1.2, c.pos.y, 6, 3, 3, 0.3, 0.4);
+}
+function crashDamage(c, impact, x, z, other) {
+  if (c.small && c !== player.inCar && c.driver && impact > 5.5) knockRider(c, x - (c.pos.x - x) * 0.01, z, other === player.inCar);
   c.health -= (impact - 6) * (c === player.inCar ? 2.2 : 1.5);
   puff('spark', x, 1, z, 5, 4, 4, 0.25, 0.4);
   if (c === player.inCar) { sfx('crash'); if (impact > 11) sfx('glass'); shake = Math.min(1.2, shake + impact * 0.03); if (impact > 12) scareNear(x, z, 10, 'startle'); }
@@ -4172,7 +4234,7 @@ function carCarCollisions() {
           const j = -rv * 1.2;
           A.vel.x -= dx * j * wA; A.vel.y -= dz * j * wA; Bc.vel.x += dx * j * wB; Bc.vel.y += dz * j * wB;
           if (-rv > 6.5) {
-            crashDamage(A, -rv, (ax + bx) / 2, (az + bz) / 2); crashDamage(Bc, -rv, (ax + bx) / 2, (az + bz) / 2);
+            crashDamage(A, -rv, Bc.pos.x, Bc.pos.y, Bc); crashDamage(Bc, -rv, A.pos.x, A.pos.y, A);
             const pc = player.inCar;
             if (pc && (A === pc || Bc === pc)) { const other = A === pc ? Bc : A; if (other.driver === 'police' && -rv > 9) crime(1); }
           }
@@ -5132,6 +5194,7 @@ function jackDriver(c) {   // 운전자를 끌어낸다
 }
 function finishEnter(c) {
   if (c.waiting) { c.waiting = false; crime(1); }
+  c.tipped = 0;   // 넘어진 오토바이는 일으켜 세워 탄다
   c.driver = 'player'; c.ai = null; c.chase = false; c.reverseT = 0; c.hold = false; c.handbrake = false; c.ebrake = false;
   if (c.type === 'firetruck') { if (c.goal) c.goal.fireTruck = null; c.goal = null; c.fireMode = null; c.sirenOn = false; }
   c.parts.door.amt = 0;
@@ -5177,9 +5240,22 @@ function updateCarAction(dt) {
   const [ex, ez] = carLocal(c, D.seat[0], D.seat[1]);
   pm.g.visible = true;
   if (a.type === 'enter') {
-    if (a.phase === 'walk') {   // 운전석 문 앞으로 걸어간다
-      const dx = sx - player.pos.x, dz = sz - player.pos.y, d = Math.hypot(dx, dz);
-      if (d < 0.3 || a.t > 1.6) { player.pos.set(sx, sz); next(c.locked && !c.driver ? 'pick' : 'open'); }
+    if (a.phase === 'walk') {   // 운전석 문 앞으로 걸어간다 (차 반대편이면 앞뒤로 돌아서)
+      if (!a.path) {
+        const fx0 = Math.sin(c.h), fz0 = Math.cos(c.h), rx0 = player.pos.x - c.pos.x, rz0 = player.pos.y - c.pos.y;
+        const lx = fz0 * rx0 - fx0 * rz0, lz = fx0 * rx0 + fz0 * rz0;   // 차 기준 (x: 왼쪽, z: 앞)
+        const hw = c.rad + (c.big ? 0.35 : 0.15), hl = Math.max(...c.offs) + c.rad, sd = D.side;
+        a.path = [];
+        if (Math.sign(lx) !== sd || Math.abs(lx) < hw) {
+          const end = lz >= 0 ? hl + 0.8 : -(hl + 0.8);
+          if (Math.abs(lx) >= hw) a.path.push(carLocal(c, Math.sign(lx) * (hw + 0.8), end));
+          a.path.push(carLocal(c, sd * (hw + 0.8), end));
+        }
+      }
+      const tgt = a.path.length ? a.path[0] : [sx, sz];
+      const dx = tgt[0] - player.pos.x, dz = tgt[1] - player.pos.y, d = Math.hypot(dx, dz);
+      if (a.path.length && d < 0.35) { a.path.shift(); return; }
+      if (!a.path.length && (d < 0.3 || a.t > 4)) { player.pos.set(sx, sz); next(c.locked && !c.driver ? 'pick' : 'open'); }
       else {
         const sp = Math.min(d / dt, 7.5);
         player.pos.x += dx / d * sp * dt; player.pos.y += dz / d * sp * dt; player.h = Math.atan2(dx, dz);
