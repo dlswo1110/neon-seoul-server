@@ -1181,8 +1181,11 @@ function groundY(x, z) {
     return 0.06;
   }
   const lx = x - Math.floor(x / B) * B, lz = z - Math.floor(z / B) * B;
-  return (lx > HALF && lx < B - HALF && lz > HALF && lz < B - HALF) ? 0.3 : 0;
+  if (lx > HALF && lx < B - HALF && lz > HALF && lz < B - HALF) return 0.3;
+  if (BUMP_LIST) for (const b of BUMP_LIST) { const d = b.along === 'x' ? x - b.x : z - b.z, w = b.along === 'x' ? z - b.z : x - b.x; if (d > -BUMP_W && d < BUMP_W && w > -HALF && w < HALF) return BUMP_H * Math.sqrt(Math.max(0, 1 - (d / BUMP_W) * (d / BUMP_W))); }
+  return 0;
 }
+let BUMP_LIST = null; const BUMP_W = 0.75, BUMP_H = 0.1;
 
 // ============ Breakables (가로등·나무·거리 소품) ============
 const breakables = [], debris = [], geysers = [];
@@ -2325,9 +2328,14 @@ if (LAYOUT.specials.school) {
   for (const [i, j, horiz] of [[3, 2, true], [6, 4, false], [1, 4, true], [7, 7, false]]) { const x = horiz ? i * B + B / 2 + 6 : i * B, z = horiz ? j * B : j * B + B / 2 + 6; SPEEDCAMS.push({ x, z, along: horiz ? 'x' : 'z', limit: 60, side: 1 }); }
 }
 {   // 방지턱 모양: 노랑·검정 줄무늬 낮은 턱 (도로 폭 전체)
-  const st = [];
-  for (const b of BUMPS) for (let k = 0; k < 10; k++) { const off = -HALF + 0.7 + k * 1.4; st.push(b.along === 'x' ? [b.x, 0.05, b.z + off, 0.9, 0.1, 1.4, k % 2 ? '#1b1b20' : '#ffc81e'] : [b.x + off, 0.05, b.z, 1.4, 0.1, 0.9, k % 2 ? '#1b1b20' : '#ffc81e']); }
-  instBoxes(st, WHITE_M(), { colored: true });
+  const tx = document.createElement('canvas'); tx.width = 128; tx.height = 32; { const g = tx.getContext('2d'); if (g && g.fillRect) { g.fillStyle = '#ffc81e'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#1b1b20'; for (let x = -32; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.closePath(); g.fill(); } g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 0, 128, 3); g.fillRect(0, 29, 128, 3); } }
+  const btex = new THREE.CanvasTexture(tx); btex.wrapS = THREE.RepeatWrapping; btex.repeat.set(5, 1);
+  const L2 = HALF * 2 - 0.6, hump = new THREE.CylinderGeometry(BUMP_W, BUMP_W, L2, 20, 1, false, 0, Math.PI);   // 반원 단면 (둥근 언덕)
+  hump.rotateZ(Math.PI / 2); hump.scale(1, BUMP_H / BUMP_W, 1);
+  const bm = new THREE.MeshLambertMaterial({ map: btex });
+  for (const b of BUMPS) { const m = new THREE.Mesh(hump, bm); m.position.set(b.x, 0, b.z); if (b.along === 'z') { } else m.rotation.y = Math.PI / 2; m.receiveShadow = true; scene.add(m);
+    for (const sd of [-1, 1]) { const ed = new THREE.Mesh(new THREE.PlaneGeometry(0.25, L2).rotateX(-Math.PI / 2), M('#f4f4f4')); ed.position.set(b.along === 'x' ? b.x + sd * (BUMP_W + 1.2) : b.x, 0.012, b.along === 'x' ? b.z : b.z + sd * (BUMP_W + 1.2)); if (b.along === 'x') { } else ed.rotation.y = Math.PI / 2; scene.add(ed); } }   // 앞뒤 흰 정지 안내선
+  BUMP_LIST = BUMPS;
   // 단속 카메라: 길가 기둥 + 도로 위 팔 + 카메라 상자 + 제한속도 표지
   for (const c of SPEEDCAMS) {
     const px = c.along === 'x' ? c.x : c.x + HALF + 1.2, pz = c.along === 'x' ? c.z + HALF + 1.2 : c.z;
@@ -2349,10 +2357,10 @@ function updateRoadFx(dt) {
     if (!c.alive || c.boat || Math.abs(c.fs) < 2) continue;
     const b = bumpAt(c.pos.x, c.pos.y); if (!b) { c.onBump = null; continue; }
     if (c.onBump === b) continue; c.onBump = b;
-    const sp = Math.abs(c.fs);
-    if (c.susp) c.susp.vh += sp * (c.small ? 0.12 : 0.08);
-    if (sp > 8) { c.vel.multiplyScalar(sp > 14 ? 0.82 : 0.9); if (c === player.inCar) { shake = Math.min(0.7, shake + sp * 0.02); sfx('thump'); } }
-    if (c.small && sp > 13 && c === player.inCar) player.health -= 2;
+    const sp = Math.abs(c.fs);   // 바퀴가 둥근 턱을 타고 넘으며 서스펜션이 자연스럽게 출렁인다 (groundY)
+    if (c === player.inCar) { if (sp > 6) sfx('thump'); shake = Math.min(0.5, shake + Math.max(0, sp - 6) * 0.025); }
+    if (sp > 11) c.vel.multiplyScalar(sp > 16 ? 0.9 : 0.95);   // 너무 빠르면 바닥이 쿵 하고 속도가 준다
+    if (c.small && sp > 14 && c === player.inCar) player.health -= 2;
   }
   // 과속 단속
   const pc = player.inCar;
@@ -3303,7 +3311,7 @@ function syncCar(c, dt) {
   if (c.small && !c.tipped) { const lean = -(c.steerA || 0) * clamp(Math.abs(c.fs) / 9, 0, 1) * 0.32; P.ch.rotation.z += lean; }   // 돌 때 몸·차체를 안쪽으로 기울인다
   const lit = c.alive && c.engineOn !== false && (!!c.driver || c === player.inCar);   // 시동 걸린 차만 불을 켠다
   if (P.tail) P.tail.emissiveIntensity = !lit ? 0.04 : (c.ebrake || c.handbrake || (c.throttle < 0 && c.fs > 0.5)) ? 3.2 : 0.5 + 0.8 * nightK;
-  if (P.head) P.head.emissiveIntensity = lit ? 0.45 + 0.95 * nightK : 0.04;
+  if (P.head) P.head.emissiveIntensity = lit ? 0.6 + 1.6 * nightK : 0.04;
   if (lit && P.exhaust && c.fs < 3 && Math.random() < dt * (nightK > 0.5 || weather.snow > 0.2 ? 3 : 1.2) && Math.abs(c.pos.x - camT.x) < 50 && Math.abs(c.pos.y - camT.z) < 50) { const e = P.exhaust[0], fx = Math.sin(c.h), fz = Math.cos(c.h); puff('smoke', c.pos.x + fz * e[0] + fx * e[2], e[1] + 0.1, c.pos.y - fx * e[0] + fz * e[2], 1, 0.2, 0.4, 0.25, 0.7); }   // 공회전 배기 연기
   if (P.beam) P.beam.visible = c.alive && c.engineOn !== false && (!!c.driver || c === player.inCar);
   if (c.boat) boatPose(c, dt);
@@ -3349,13 +3357,13 @@ const beamGeoN = new THREE.PlaneGeometry(7, 16).rotateX(-Math.PI / 2).translate(
   beamMat.map = new THREE.CanvasTexture(c); beamMat.color.set(0xffffff); beamMat.needsUpdate = true;
 }
 // 내가 탄 차의 전조등은 실제로 주변을 비춘다
-const carSpot = new THREE.SpotLight(0xfff2dc, 0, 40, 0.66, 1.0, 2);
+const carSpot = new THREE.SpotLight(0xfff2dc, 0, 60, 0.6, 0.75, 1.6);
 carSpot.castShadow = true; carSpot.shadow.mapSize.set(512, 512); carSpot.shadow.camera.near = 0.5; carSpot.shadow.camera.far = 55;
 scene.add(carSpot, carSpot.target);
 function updateCarLights() {
   const c = player.inCar, k = clamp((nightK - 0.12) / 0.55, 0, 1);
   const on = c && c.alive && c.engineOn && !c.boat && k > 0.01;
-  carSpot.intensity = on ? 0.8 * k : 0;
+  carSpot.intensity = on ? 2.1 * k : 0;
   if (!on) return;
   const fx = Math.sin(c.h), fz = Math.cos(c.h), front = c.big ? 3.6 : c.small ? 0.9 : 2.3;
   carSpot.position.set(c.pos.x + fx * front, (c.big ? 1.4 : 1.0) + (c.parts.g.position.y || 0), c.pos.y + fz * front);
@@ -3424,7 +3432,7 @@ function updateDayNight(dt) {
   HEAD.emissiveIntensity = 0.45 + 0.95 * nightK;
   glowMat.opacity = 0.5 * Math.max(0, nightK - 0.2) / 0.8;
   coneMat.opacity = 0.07 * Math.max(0, nightK - 0.3) / 0.7;
-  beamMat.opacity = 0.17 * Math.max(0, nightK - 0.2) / 0.8;
+  beamMat.opacity = 0.3 * Math.max(0, nightK - 0.2) / 0.8;
   riverMat.emissiveIntensity = 0.3 + 0.5 * nightK;
 }
 const sunDir = new THREE.Vector3(-60, 95, -25);
@@ -4059,6 +4067,8 @@ function sfx(k) {
   else if (k === 'cannon') { noise(0.5, 0.9, 260); tone('sawtooth', 80, 30, 0.5, 0.3); }
   else if (k === 'bell') { for (let i = 0; i < 6; i++) setTimeout(() => AC && tone('sine', i % 2 ? 2960 : 2350, i % 2 ? 2900 : 2300, 0.09, 0.07), i * 55); }
   else if (k === 'heart') { tone('sine', 62, 40, 0.13, 0.5); setTimeout(() => AC && tone('sine', 55, 36, 0.16, 0.4), 170); }
+  else if (k === 'doorOpen') { noise(0.03, 0.35, 3200); setTimeout(() => AC && noise(0.05, 0.2, 1400), 40); tone('triangle', 520, 380, 0.09, 0.05); }   // 손잡이 '딸깍' + 문 열림
+  else if (k === 'doorClose') { noise(0.05, 0.5, 380); tone('sine', 120, 50, 0.16, 0.42); setTimeout(() => AC && noise(0.02, 0.25, 2600), 60); }   // '쿵' + 잠김 '탁'
   else if (k === 'door') { noise(0.09, 0.4, 450); tone('sine', 150, 60, 0.12, 0.3); }
   else if (k === 'shotgun') { noise(0.3, 0.8, 1400); tone('square', 140, 40, 0.14, 0.2); }
   else if (k === 'click') tone('square', 900, 700, 0.03, 0.06);
@@ -6709,7 +6719,7 @@ function startExit() {
   if (Math.abs(c.fs) > 9) return;
   hornOff();
   c.driver = null; c.throttle = 0; c.steer = 0; c.handbrake = false; c.ebrake = true;
-  player.inCar = null; player.act = { type: 'exit', car: c, phase: 'open', t: 0 }; sfx('door');
+  player.inCar = null; player.act = { type: 'exit', car: c, phase: 'open', t: 0 }; if (c.parts.door && !c.small) sfx('doorOpen');
 }
 function cancelAct() {
   const a = player.act; if (!a) return;
@@ -6721,7 +6731,8 @@ function cancelAct() {
 function updateCarAction(dt) {
   const a = player.act, c = a.car, D = c.parts.door, pm = player.mesh;
   a.t += dt;
-  const next = (ph) => { a.phase = ph; a.t = 0; };
+  const hasDoor = !!c.parts.door && !c.small && !c.boat;
+  const next = (ph) => { a.phase = ph; a.t = 0; if (hasDoor && ph === 'open') sfxAt('doorOpen', c.pos.x, c.pos.y, 1, 30); if (hasDoor && ph === 'close') setTimeout(() => sfxAt('doorClose', c.pos.x, c.pos.y, 1, 30), 200); };
   if (a.type === 'enter' && (!c.alive || c.burnT > 0 || (c.driver === 'player'))) { cancelAct(); return; }
   const [sx, sz] = carLocal(c, D.stand[0], D.stand[1]);
   const [ex, ez] = carLocal(c, D.seat[0], D.seat[1]);
@@ -9070,10 +9081,10 @@ function updateHud(dt) {
 }
 let mmRot = null;
 function drawMinimap(tg) {
-  const W = mm.width, H = mm.height, sc = 0.7, cx = W / 2, cy = H * 0.6, R = 12;
+  const W = mm.width, H = mm.height, sc = 0.7, cx = W / 2, cy = camMode === 0 ? H / 2 : H * 0.6, R = 12;
   const pp = targetPos(), h = player.inCar ? player.inCar.h : player.h;
   // 플레이어가 바라보는 쪽이 항상 위 (부드럽게 돈다)
-  const want = Math.PI - (camMode === 2 && !player.inCar ? fpsYaw : h);
+  const want = camMode === 0 ? 0 : Math.PI - (camMode === 2 && !player.inCar ? fpsYaw : h);
   if (mmRot == null) mmRot = want; let d = want - mmRot; d = Math.atan2(Math.sin(d), Math.cos(d)); mmRot += d * 0.18;
   mg.save(); mg.clearRect(0, 0, W, H);
   mg.beginPath(); if (mg.roundRect) mg.roundRect(0, 0, W, H, R); else mg.rect(0, 0, W, H); mg.clip();
@@ -9106,7 +9117,7 @@ function drawMinimap(tg) {
   { const a = -mmRot, nx = Math.sin(-a) * -1, ny = -Math.cos(-a); const kx = nx > 0 ? (W - cx - 10) / nx : nx < 0 ? (-cx + 10) / nx : 1e9, ky = ny > 0 ? (H - cy - 10) / ny : ny < 0 ? (-cy + 10) / ny : 1e9, k = Math.min(kx, ky);
     const x = cx + nx * k, y = cy + ny * k; mg.fillStyle = 'rgba(0,0,0,.7)'; mg.beginPath(); mg.arc(x, y, 8, 0, TAU); mg.fill(); mg.fillStyle = '#fff'; mg.font = 'bold 11px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('N', x, y + 0.5); }
   // 나: 흰 화살표 (항상 위를 본다)
-  mg.save(); mg.translate(cx, cy); mg.fillStyle = '#fff'; mg.strokeStyle = 'rgba(0,0,0,.85)'; mg.lineWidth = 2.5;
+  mg.save(); mg.translate(cx, cy); mg.rotate(Math.PI - h - mmRot); mg.fillStyle = '#fff'; mg.strokeStyle = 'rgba(0,0,0,.85)'; mg.lineWidth = 2.5;
   mg.beginPath(); mg.moveTo(0, -8); mg.lineTo(6, 6); mg.lineTo(0, 3); mg.lineTo(-6, 6); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
   // 테두리 안쪽 그림자
   mg.strokeStyle = 'rgba(255,255,255,.12)'; mg.lineWidth = 2; mg.beginPath(); if (mg.roundRect) mg.roundRect(1, 1, W - 2, H - 2, R - 1); else mg.rect(1, 1, W - 2, H - 2); mg.stroke();
