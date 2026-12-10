@@ -2304,7 +2304,15 @@ const PEDSIG = (() => {
     // x 방향으로 건너는 사람에게 보이도록 길 쪽(-sx)을 본다 (차도 가로지르는 횡단보도: 동서로 걷는다)
     put(headX, k, x - sx * 0.2, 2.9, z, 0); put(fx.r, k, x - sx * 0.34, 3.1, z, -sx * Math.PI / 2); put(fx.g, k, x - sx * 0.34, 2.7, z, -sx * Math.PI / 2);
     put(headZ, k, x, 2.9, z - sz * 0.2, 0); put(fzm.r, k, x, 3.1, z - sz * 0.34, sz > 0 ? Math.PI : 0); put(fzm.g, k, x, 2.7, z - sz * 0.34, sz > 0 ? Math.PI : 0);
-    addBox(x - 0.12, z - 0.12, x + 0.12, z + 0.12, 'pole');
+    // 차로 들이받거나 폭발하면 쓰러진다 (가로등과 같은 방식)
+    makeBreakable({ kind: 'light', x, z, w: 0.3, d: 0.3, tag: 'pole', min: 5, slow: 0.8, dmg: 4, heavy: true, topple: true, maxAng: 1.52, sound: 'clang',
+      insts: [[pole, k], [headX, k], [headZ, k], [fx.r, k], [fx.g, k], [fzm.r, k], [fzm.g, k]],
+      makeFallen() {
+        const g = new THREE.Group();
+        part(g, PB(0.15, 3.1, 0.15), M('#5d626b'), 0, 1.85, 0, true);
+        part(g, PB(0.26, 0.9, 0.42), M('#1b1d22'), -sx * 0.2, 2.9, 0); part(g, PB(0.42, 0.9, 0.26), M('#1b1d22'), 0, 2.9, -sz * 0.2);
+        return g;
+      } });
   });
   pole.castShadow = true; scene.add(pole, headX, headZ, fx.r, fx.g, fzm.r, fzm.g);
 }
@@ -2742,7 +2750,7 @@ function retakeMove(p, dt) {
 }
 
 // ---- 소방차 물대포: 멀리 뻗는 물줄기, 불을 끄고 사람·차를 밀어낸다
-function sprayWater(c, ang, dt) {
+function truckWater(c, ang, dt) {
   const ox = c.pos.x + Math.sin(c.h) * 1.6, oz = c.pos.y + Math.cos(c.h) * 1.6, oy = 3.4;
   for (let k = 0; k < 3; k++) {
     if (particles.length > 300) break;
@@ -5429,7 +5437,7 @@ function updateWaypoint() {
 // ============ Wanted / police ============
 // 범죄를 저지를수록 '열기'가 쌓이고, 일정량을 넘을 때마다 별이 하나씩 오른다
 let heat = 0;
-const HEAT_T = [0, 1, 6, 14, 26, 42];
+const HEAT_T = [0, 1, 7, 18, 34, 55];   // 별 1~5개가 되는 누적 범죄 점수
 const STAR_MSG = [null, null, ['경찰 오토바이 출동', '별 2개 · 오토바이가 쫓아온다'], ['경찰 특공대 출동', '별 3개 · 장갑차와 특공대'], ['경찰 헬기 출동', '별 4개 · 하늘에서 쫓아온다'], ['군 병력 투입', '별 5개 · 군인과 전차가 온다']];
 function starUp(w) {
   const m = STAR_MSG[w]; if (m && state === 'play') { banner(m[0], m[1], 'var(--dusk-1)', 2.6); sfx('fail'); }
@@ -5441,7 +5449,7 @@ function setWanted(n) {
 }
 function crime(n) {
   evadeT = 0;
-  heat += n * (crimeCD > 0 ? 0.15 : 1); crimeCD = 0.8;
+  heat += n * (crimeCD > 0 ? 0.25 : 1); crimeCD = 0.8;
   let w = 0; for (let k = 5; k >= 1; k--) if (heat >= HEAT_T[k]) { w = k; break; }
   if (w > wanted) { const prev = wanted; wanted = w; wantedAge = 0; for (let k = prev + 1; k <= w; k++) starUp(k); }
 }
@@ -5449,7 +5457,7 @@ function policeNear(r) { const p = targetPos(); return cars.some(c => c.driver =
 const _tp = new V2();
 function targetPos() { return player.inCar ? player.inCar.pos : player.pos; }
 let policeSpawnT = 0;
-const UNIT_PLAN = { police: [0, 1, 2, 2, 3, 3], policebike: [0, 0, 1, 2, 2, 2], armored: [0, 0, 0, 1, 1, 2], armytruck: [0, 0, 0, 0, 0, 1], tank: [0, 0, 0, 0, 0, 1] };
+const UNIT_PLAN = { police: [0, 1, 2, 3, 3, 3], policebike: [0, 0, 1, 1, 2, 2], armored: [0, 0, 0, 1, 2, 2], armytruck: [0, 0, 0, 0, 1, 1], tank: [0, 0, 0, 0, 0, 1] };
 function spawnUnit(t, tp) {
   const [a, b] = randomSegmentNear(tp.x, tp.y, 75, 130);
   const col = { police: '#f4f4f4', policebike: '#f4f4f4', armored: '#26303c', armytruck: '#4a5a32', tank: '#4f5a3a' }[t];
@@ -5575,13 +5583,13 @@ function updatePolice(dt) {
     if (!seen) for (const c of cops) if (c.state !== 'ko' && Math.hypot(c.pos.x - tp.x, c.pos.y - tp.y) < 40 && hasLOS(c.pos.x, c.pos.y, tp.x, tp.y)) { seen = true; break; }
     wantedAge += dt;
     let near = false; for (const c of chasers) if (Math.hypot(c.pos.x - tp.x, c.pos.y - tp.y) < 110) { near = true; break; }
-    if (seen || wantedAge < 10) evadeT = 0; else evadeT += dt * (near ? 0.6 : 1);   // 근처를 수색 중이면 더디게
-    if (evadeT > 12 + wanted * 5) { wanted--; heat = HEAT_T[wanted]; evadeT = 0; wantedAge = 4; if (wanted === 0) { sfx('pickup'); say('경찰을 따돌렸다.'); } else say('추적이 조금 느슨해졌다.'); }
+    if (seen || wantedAge < Math.min(10, 3 + wanted * 2)) evadeT = 0; else evadeT += dt * (near ? 0.6 : 1);   // 근처를 수색 중이면 더디게
+    if (evadeT > 4 + wanted * 6) { wanted--; heat = HEAT_T[wanted]; evadeT = 0; wantedAge = 4; if (wanted === 0) { sfx('pickup'); say('경찰을 따돌렸다.'); } else say('추적이 조금 느슨해졌다.'); }
     policeSpawnT -= dt;
     if (policeSpawnT <= 0 && !player.swim) {
       for (const t of ['tank', 'armytruck', 'armored', 'policebike', 'police']) {
         const have = cars.filter(c => c.unit === t && c.alive && (c.chase || c.waiting)).length;
-        if (have < UNIT_PLAN[t][wanted]) { spawnUnit(t, tp); policeSpawnT = 1.6; break; }
+        if (have < UNIT_PLAN[t][wanted]) { spawnUnit(t, tp); policeSpawnT = 4.2 - wanted * 0.6; break; }
       }
     }
   }
@@ -5684,10 +5692,22 @@ function aiDrive(c, dt) {
     const dist = Math.hypot(tp.x - c.pos.x, tp.y - c.pos.y);
     if (dist < 42) {
       const tv = player.inCar ? player.inCar.vel : new V2();
-      const tx = tp.x + tv.x * 0.45, tz = tp.y + tv.y * 0.45;
+      let tx = tp.x + tv.x * 0.45, tz = tp.y + tv.y * 0.45;
+      const bikeU = c.type === 'policebike';
+      if (bikeU) {   // 경찰 오토바이: 들이받지 않고 플레이어 옆 몇 m 앞에 선다
+        const ax = c.pos.x - tp.x, az = c.pos.y - tp.y, al = Math.hypot(ax, az) || 1, side = c.sideSign || (c.sideSign = Math.random() < 0.5 ? 1 : -1);
+        tx = tp.x + ax / al * 5 + (-az / al) * 3 * side; tz = tp.y + az / al * 5 + (ax / al) * 3 * side;
+      }
       const d = steerTo(c, tx, tz);
-      if (Math.abs(d) > 2.3 && dist < 14) { c.throttle = -1; c.steer = -Math.sign(d); }
-      else {
+      if (bikeU) {
+        const ps = player.inCar ? Math.abs(player.inCar.fs) : 0, gap = Math.hypot(tx - c.pos.x, tz - c.pos.y);
+        c.steer = clamp(d * 3, -1, 1);
+        const want = clamp(ps * 0.9 + (gap - 1) * 1.3, 0, c.max);
+        c.throttle = c.fs < want ? 1 : c.fs > want + 1 ? -1 : 0;
+        c.ebrake = (dist < 9 || gap < 3) && c.fs > Math.max(1, ps);
+        if (gap < 2.5 && ps < 2) { c.throttle = 0; c.ebrake = true; }   // 도착: 그대로 선다
+      } else if (Math.abs(d) > 2.3 && dist < 14) { c.throttle = -1; c.steer = -Math.sign(d); }
+      else if (!bikeU) {
         c.steer = clamp(d * 3, -1, 1);
         const want = player.inCar ? c.max : clamp((dist - 14) * 1.2, 0, c.max);
         c.throttle = c.fs < want ? 1 : c.fs > want + 2 ? -1 : 0;
@@ -5699,8 +5719,8 @@ function aiDrive(c, dt) {
     }
     // 가까이 오면 차를 세우고 경찰관이 내린다 (차에서는 쏘지 않음)
     const tSpeed = player.inCar ? Math.abs(player.inCar.fs) : 0;
-    if (c.crew && dist < 22 && dist > 9 && tSpeed < 7 && Math.abs(c.fs) < 2.5) { deployCops(c); return; }
-    if (c.crew && dist <= 9 && tSpeed < 7) { c.throttle = -1; }   // 너무 가까우면 조금 물러선다
+    if (c.crew && dist < 22 && dist > (c.type === 'policebike' ? 3 : 9) && tSpeed < 7 && Math.abs(c.fs) < 2.5 && (c.type !== 'policebike' || dist < 12)) { deployCops(c); return; }
+    if (c.crew && dist <= 9 && tSpeed < 7 && c.type !== 'policebike') { c.throttle = -1; }   // 너무 가까우면 조금 물러선다
   } else if (c.driver === 'police' && c.arrestFor && wanted === 0) {   // 소동 현장으로 출동
     const p = c.arrestFor, dist = Math.hypot(p.pos.x - c.pos.x, p.pos.y - c.pos.y);
     if (dist < 34) {
@@ -6317,7 +6337,7 @@ function useWeapon() {
   puff('spark', player.pos.x + Math.sin(ang) * 1.3, 1.5, player.pos.y + Math.cos(ang) * 1.3, w.pellets > 1 ? 5 : 2, 1, 1, 0.3, 0.12);
   scareNear(player.pos.x, player.pos.y, 14, 'mix');
   for (const p of peds) if (p.state === 'walk' && Math.hypot(p.pos.x - player.pos.x, p.pos.y - player.pos.y) < 30) { p.state = 'flee'; p.t = 6; p.from = new V2(player.pos.x, player.pos.y); }
-  crime(1);
+  crime(policeNear(60) ? 1 : 0.5);   // 경찰이 보면 바로 1성, 아니면 시민 신고로 조금 늦게
 }
 
 // ============ Police officers on foot ============
@@ -8191,6 +8211,8 @@ function buildCockpit(c) {
   }
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 5; } });
   c.parts.ch.add(g); g.visible = false;
+  // 1인칭: 눈앞을 가리는 바깥 유리판(불투명)을 숨긴다 — 장갑차는 눈이 차체 안쪽이라 앞유리 뒷면이 시야를 막았다
+  ck.ext = c.parts.ch.children.filter(o => o.isMesh && (o.material === GLASS || o.material === CRACK_GLASS) && o.position.z > ez && o.position.z - ez < 2.2 && Math.abs(o.position.y - ey) < 0.7);
   return ck;
 }
 const _hw = new THREE.Vector3(), _sw = new THREE.Vector3(), _el = new THREE.Vector3(), _sl = new THREE.Vector3(), _hl = new THREE.Vector3();
@@ -9464,7 +9486,7 @@ function update(dt) {
     if (playing && took('KeyR')) toggleEngine(pc);
     if (pc.tank && pc.parts.turret && playing) {   // 전차를 몰면 포탑이 조준 방향을 따라가고 클릭으로 쏜다
       let aim = camMode === 2 ? pc.h + carLook : camMode === 1 ? camYaw : pc.h;
-      if (camMode === 0 && gtime - mouseT < 2.5) { raycaster.setFromCamera(ndc, camera); if (raycaster.ray.intersectPlane(aimPlane, aimHit)) aim = Math.atan2(aimHit.x - pc.pos.x, aimHit.z - pc.pos.y); }
+      if (camMode === 0 && (mouseDown || gtime - mouseT < 2.5)) { raycaster.setFromCamera(ndc, camera); if (raycaster.ray.intersectPlane(aimPlane, aimHit)) aim = Math.atan2(aimHit.x - pc.pos.x, aimHit.z - pc.pos.y); }
       const tr = pc.parts.turret; tr.rotation.y += clamp(wrapA(aim - pc.h - tr.rotation.y), -1.6 * dt, 1.6 * dt);
       pc.fireCD = (pc.fireCD || 0) - dt;
       if ((kd('KeyK') || mouseDown) && pc.fireCD <= 0 && pc.engineOn) {
@@ -9476,8 +9498,8 @@ function update(dt) {
     }
     if (pc.type === 'firetruck' && playing && pc.alive) {   // 소방차: 클릭하면 지붕 물대포로 물을 뿌린다
       let aim = camMode === 2 ? pc.h + carLook : camMode === 1 ? camYaw : pc.h;
-      if (camMode === 0 && gtime - mouseT < 2.5) { raycaster.setFromCamera(ndc, camera); if (raycaster.ray.intersectPlane(aimPlane, aimHit)) aim = Math.atan2(aimHit.x - pc.pos.x, aimHit.z - pc.pos.y); }
-      if (kd('KeyK') || mouseDown) sprayWater(pc, aim, dt);
+      if (camMode === 0 && (mouseDown || gtime - mouseT < 2.5)) { raycaster.setFromCamera(ndc, camera); if (raycaster.ray.intersectPlane(aimPlane, aimHit)) aim = Math.atan2(aimHit.x - pc.pos.x, aimHit.z - pc.pos.y); }
+      if (kd('KeyK') || mouseDown) truckWater(pc, aim, dt);
     }
     updateEngineStart(pc, dt);
     if (pc.revKick > 0) pc.revKick -= dt;
