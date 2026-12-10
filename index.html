@@ -775,6 +775,26 @@ const $ = (id) => document.getElementById(id);
 
 // ============ Renderer / scene ============
 const { FAR_X, BRIDGE_Z } = CITY;
+// ---- 도시를 둘러싼 강 (서·북·남 샛강, 동쪽은 한강)
+const RIVER_W = 70, RIM = B + HALF + 2;
+const RW1 = -RIM, RW0 = RW1 - RIVER_W;            // 서쪽 강 (x)
+const RN1 = -RIM, RN0 = RN1 - RIVER_W;            // 북쪽 강 (z)
+const RS0 = MAX + RIM, RS1 = RS0 + RIVER_W;       // 남쪽 강 (z)
+function inRing(x, z, p = 0) {   // p > 0 이면 안쪽으로, p < 0 이면 바깥으로 여유
+  if (z > RN0 + p && z < RS1 - p && x > RW0 + p && x < RW1 - p) return true;
+  if (x > RW0 + p && x < FAR_X - p && ((z > RN0 + p && z < RN1 - p) || (z > RS0 + p && z < RS1 - p))) return true;
+  return false;
+}
+{
+  const r = mulberry32(4242), rr = (a, b) => a + r() * (b - a);
+  const SKY = ['#9aa7bf', '#b9c2d3', '#7d8aa6', '#c9c2d6', '#8e9bb5'];
+  const bld = (x, z) => LAYOUT.skyline.push({ x, z, w: rr(10, 16), d: rr(10, 16), h: rr(16, 48), color: SKY[Math.floor(r() * 5)], win: Math.floor(r() * 3), seed: 300 + Math.floor(r() * 6) });
+  for (let z = RN0 - 20; z < RS1 + 40; z += 24) { for (let x = RW0 - 50; x > RW0 - 210; x -= 26) if (r() < 0.75) bld(x + rr(-3, 3), z + rr(-3, 3)); }
+  for (let x = RW0 - 20; x < WATER_X; x += 24) { if (r() < 0.7) bld(x + rr(-3, 3), RN0 - 52 - rr(0, 30)); for (let z = RS1 + 50; z < RS1 + 220; z += 26) if (r() < 0.75) bld(x + rr(-3, 3), z + rr(-3, 3)); }
+  const tree = (x, z) => LAYOUT.trees.push({ x, z, y: 0.12, s: rr(0.8, 1.2), kind: r() < 0.5 ? 'ginkgo' : 'pine' });
+  for (let z = RN0 - 10; z < RS1 + 10; z += 9) if (r() < 0.8) tree(RW0 - 6 - rr(0, 16), z);
+  for (let x = RW0 - 10; x < WATER_X - 4; x += 9) { if (r() < 0.8) tree(x, RN0 - 6 - rr(0, 16)); if (r() < 0.8) tree(x, RS1 + 6 + rr(0, 16)); }
+}
 const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1);
@@ -956,6 +976,7 @@ function pointInBox(x, z) {
   return null;
 }
 function groundY(x, z) {
+  if (x < RW1 || z < RN1 || z > RS0) return inRing(x, z) ? 0.06 : 0.12;
   if (x > BEACH_X0) {
     if (x > FAR_X) return 0.3;
     if (x > WATER_X - 6 && Math.abs(z - BRIDGE_Z) < 5) return 0.4;
@@ -1062,14 +1083,14 @@ function mk(geo, mat, x = 0, y = 0, z = 0, parent = scene, shadow = true) {
 }
 const flat = (w, h, d, mat, x, y, z) => { const m = mk(box(w, h, d), mat, x, y, z, scene, false); m.receiveShadow = true; return m; };
 const COL = { asphalt: '#2a2834', walk: '#8a8590', grass: '#3f8f5a', park: '#4f9a5e', lot: '#3a3744', river: '#1d4f7a', bike: '#b5543c', bank: '#6f6a78' };
-const PZ0 = -B * 1.5, PZ1 = MAX + B * 1.5, PZM = (PZ0 + PZ1) / 2, PZL = PZ1 - PZ0;
+const PZ0 = RN1, PZ1 = RS0, PZM = (PZ0 + PZ1) / 2, PZL = PZ1 - PZ0;
 const BR_X0 = WATER_X - 6, BR_X1 = FAR_X + 6;
 
 // 도시 바닥 (한강공원 앞까지)
 {
   asphaltMat.color.set(COL.asphalt).multiplyScalar(1.15); asphaltMat.userData.base = asphaltMat.color.clone();
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(BEACH_X0 + 600, 1600), asphaltMat);
-  g.rotation.x = -Math.PI / 2; g.position.set((BEACH_X0 - 600) / 2, 0, MAX / 2); g.receiveShadow = true; scene.add(g);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(BEACH_X0 - RW1 + 2, RS0 - RN1), asphaltMat);
+  g.rotation.x = -Math.PI / 2; g.position.set((BEACH_X0 + RW1) / 2 + 1, 0, (RN1 + RS0) / 2); g.receiveShadow = true; scene.add(g);
 }
 for (const bl of LAYOUT.blocks) {
   const w = bl.x1 - bl.x0, d = bl.z1 - bl.z0, cx = (bl.x0 + bl.x1) / 2, cz = (bl.z0 + bl.z1) / 2;
@@ -1100,6 +1121,35 @@ for (let k = 0; k < 70; k++) {
   const r = mk(box(rnd(3, 8), 0.02, 0.25), E('#9fd8ff', 0.35), rnd(WATER_X + 4, FAR_X - 4), -0.45, rnd(-80, MAX + 80), scene, false);
   r.userData.base = r.position.x; r.userData.ph = rnd(0, 6); ripples.push(r);
 }
+// 서·북·남 샛강: 물, 도시 쪽 호안, 건너편 둑
+{
+  const water = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), riverMat); m.rotation.x = -Math.PI / 2; m.position.set(x, -0.5, z); m.receiveShadow = true; scene.add(m); };
+  water(RIVER_W + 2, RS1 - RN0, (RW0 + RW1) / 2, (RN0 + RS1) / 2);
+  water(WATER_X - RW1 + 4, RIVER_W + 2, (RW1 + WATER_X) / 2, (RN0 + RN1) / 2);
+  water(WATER_X - RW1 + 4, RIVER_W + 2, (RW1 + WATER_X) / 2, (RS0 + RS1) / 2);
+  for (let k = 0; k < 60; k++) {
+    const side = k % 3, x = side === 0 ? rnd(RW0 + 4, RW1 - 4) : rnd(RW0 + 4, WATER_X - 4), z = side === 0 ? rnd(RN0, RS1) : side === 1 ? rnd(RN0 + 4, RN1 - 4) : rnd(RS0 + 4, RS1 - 4);
+    const rp = mk(box(rnd(3, 8), 0.02, 0.25), E('#9fd8ff', 0.35), x, -0.45, z, scene, false); rp.userData.base = x; rp.userData.ph = rnd(0, 6); ripples.push(rp);
+  }
+  const stone = M('#7a7686'), cap = M('#b9b4c4');
+  // 도시 쪽 호안 (돌벽 + 윗돌)
+  const quayX = (x, z0, z1) => { flat(2, 0.3, z1 - z0, M(COL.walk), x + 1, 0.15, (z0 + z1) / 2); mk(box(0.8, 1.4, z1 - z0), stone, x - 0.2, -0.45, (z0 + z1) / 2, scene, false); mk(box(0.5, 0.12, z1 - z0), cap, x + 0.25, 0.32, (z0 + z1) / 2, scene, false); };
+  const quayZ = (z, x0, x1, sg) => { flat(x1 - x0, 0.3, 2, M(COL.walk), (x0 + x1) / 2, 0.15, z + sg); mk(box(x1 - x0, 1.4, 0.8), stone, (x0 + x1) / 2, -0.45, z - sg * 0.2, scene, false); mk(box(x1 - x0, 0.12, 0.5), cap, (x0 + x1) / 2, 0.32, z + sg * 0.25, scene, false); };
+  quayX(RW1, RN1, RS0); quayZ(RN1, RW1, WATER_X, 1); quayZ(RS0, RW1, WATER_X, -1);
+  // 건너편 둑: 잔디 + 산책로 + 호안
+  const grass = M(COL.park);
+  flat(400, 0.24, RS1 - RN0 + 800, grass, RW0 - 200, 0, (RN0 + RS1) / 2);
+  flat(WATER_X - RW0, 0.24, 400, grass, (RW0 + WATER_X) / 2, 0, RN0 - 200);
+  flat(WATER_X - RW0, 0.24, 400, grass, (RW0 + WATER_X) / 2, 0, RS1 + 200);
+  flat(3, 0.02, RS1 - RN0 + 60, M('#c9bfae'), RW0 - 9, 0.13, (RN0 + RS1) / 2);
+  flat(WATER_X - RW0, 0.02, 3, M('#c9bfae'), (RW0 + WATER_X) / 2, 0.13, RN0 - 9);
+  flat(WATER_X - RW0, 0.02, 3, M('#c9bfae'), (RW0 + WATER_X) / 2, 0.13, RS1 + 9);
+  for (let k = 0; k < 3; k++) {
+    flat(1.2, 0.6, RS1 - RN0, M(COL.bank), RW0 - 1.5 - k * 1.2, -0.2 - (2 - k) * 0.25, (RN0 + RS1) / 2);
+    flat(WATER_X - RW0, 0.6, 1.2, M(COL.bank), (RW0 + WATER_X) / 2, -0.2 - (2 - k) * 0.25, RN0 - 1.5 - k * 1.2);
+    flat(WATER_X - RW0, 0.6, 1.2, M(COL.bank), (RW0 + WATER_X) / 2, -0.2 - (2 - k) * 0.25, RS1 + 1.5 + k * 1.2);
+  }
+}
 // 강 건너 둑 + 강남
 flat(500, 0.3, 1600, M(COL.walk), FAR_X + 250, 0.15, MAX / 2);
 flat(24, 0.04, 1600, M(COL.park), FAR_X + 12, 0.32, MAX / 2);
@@ -1123,16 +1173,20 @@ for (const s of LAYOUT.skyline) {
 for (const zz of [-HALF - 4, MAX + HALF + 4]) for (let x = MAX + HALF + 2; x < WATER_X + 2; x += 4.5) mk(box(4, rnd(1.2, 2.4), 5), M('#6e6a78'), x, 0.6, zz + rnd(-1, 1));
 
 // 충돌: 공원 끝, 한강(잠수교 통로 제외), 강 건너 끝, 도시 바깥
-addBox(MAX + HALF, -B * 2, WATER_X - 0.5, -HALF - 1.5, 'rock');
-addBox(MAX + HALF, MAX + HALF + 1.5, WATER_X - 0.5, MAX + B * 2, 'rock');
+addBox(MAX + HALF, RN1, WATER_X - 0.5, -HALF - 1.5, 'rock');
+addBox(MAX + HALF, MAX + HALF + 1.5, WATER_X - 0.5, RS0, 'rock');
 addBox(WATER_X - 0.5, -B * 3, FAR_X + 0.5, BRIDGE_Z - 5, 'sea');
 addBox(WATER_X - 0.5, BRIDGE_Z + 5, FAR_X + 0.5, MAX + B * 3, 'sea');
 addBox(FAR_X + 0.5, -B * 3, FAR_X + 60, -HALF - 1.5, 'edge');
 addBox(FAR_X + 0.5, MAX + HALF + 1.5, FAR_X + 60, MAX + B * 3, 'edge');
 addBox(FAR_X + 34.5, -B * 3, FAR_X + 60, MAX + B * 3, 'edge');
-addBox(-B * 2, -B * 2, -B + 2, MAX + B * 2, 'edge');
-addBox(-B * 2, -B * 2, MAX + HALF, -B + 2, 'edge');
-addBox(-B * 2, MAX + B - 2, MAX + HALF, MAX + B * 2, 'edge');
+// 샛강: 물 (헤엄은 되지만 차는 못 들어간다) + 건너편 둑 끝
+addBox(RW0 - 0.5, RN0 - 0.5, RW1 + 2, RS1 + 0.5, 'sea');
+addBox(RW1, RN0 - 0.5, WATER_X - 0.5, RN1 + 2, 'sea');
+addBox(RW1, RS0 - 2, WATER_X - 0.5, RS1 + 0.5, 'sea');
+addBox(RW0 - 260, RN0 - 260, RW0 - 34, RS1 + 260, 'edge');
+addBox(RW0 - 34, RN0 - 260, FAR_X + 60, RN0 - 34, 'edge');
+addBox(RW0 - 34, RS1 + 34, FAR_X + 60, RS1 + 260, 'edge');
 
 // ---- 반포대교 + 잠수교 + 달빛무지개분수
 {
@@ -2687,7 +2741,7 @@ function updateAmbience(dt) {
   const rain = loopNode('rain', 'bandpass', 2600, 0.6);
   rain.g.gain.setTargetAtTime(on ? weather.rain * 0.09 : 0, t, 0.4); rain.f.frequency.setTargetAtTime(2600, t, 0.3);
   // 한강 물소리
-  const nearRiver = camT.x > WATER_X - 35 && camT.x < FAR_X + 35;
+  const nearRiver = (camT.x > WATER_X - 35 && camT.x < FAR_X + 35) || inRing(camT.x, camT.z, -35);
   const river = loopNode('river', 'lowpass', 520, 0, 0.6);
   river.g.gain.setTargetAtTime(on && nearRiver ? 0.05 : 0, t, 0.6);
   // 불타는 소리 (가장 가까운 불)
@@ -2886,12 +2940,14 @@ document.querySelectorAll('.gfx button').forEach(b => {
 });
 
 // minimap base
-const MM_OX = -B - 10, MM_OZ = -B - 10;
+const MM_OX = RW0 - 24, MM_OZ = RN0 - 24;
 const mmBase = document.createElement('canvas');
-mmBase.width = Math.ceil(FAR_X + 60 - MM_OX); mmBase.height = Math.ceil(MAX + B + 10 - MM_OZ);
+mmBase.width = Math.ceil(FAR_X + 60 - MM_OX); mmBase.height = Math.ceil(RS1 + 24 - MM_OZ);
 {
   const g = mmBase.getContext('2d');
-  g.fillStyle = '#3d3352'; g.fillRect(0, 0, mmBase.width, mmBase.height);
+  g.fillStyle = '#2f6b45'; g.fillRect(0, 0, mmBase.width, mmBase.height);
+  g.fillStyle = '#3d3352'; g.fillRect(RW1 - MM_OX, RN1 - MM_OZ, WATER_X - RW1, RS0 - RN1);
+  g.fillStyle = '#1d5a8a'; g.fillRect(RW0 - MM_OX, RN0 - MM_OZ, RW1 - RW0, RS1 - RN0); g.fillRect(RW0 - MM_OX, RN0 - MM_OZ, WATER_X - RW0, RN1 - RN0); g.fillRect(RW0 - MM_OX, RS0 - MM_OZ, WATER_X - RW0, RS1 - RS0);
   for (const bl of LAYOUT.blocks) {
     g.fillStyle = bl.type === 'park' || bl.type === 'apt' ? '#2b7a55' : bl.type === 'lot' ? '#4a3f5c' : bl.type === 'border' ? '#221a33' : bl.type === 'landmark' ? '#7a5a3a' : '#6d5f80';
     g.fillRect(bl.x0 - MM_OX, bl.z0 - MM_OZ, bl.x1 - bl.x0, bl.z1 - bl.z0);
@@ -2900,7 +2956,7 @@ mmBase.width = Math.ceil(FAR_X + 60 - MM_OX); mmBase.height = Math.ceil(MAX + B 
   for (const b of LAYOUT.buildings) if ((b.kind === 'normal' || b.kind === 'apt') && b.x > 0 && b.z > 0 && b.z < MAX) g.fillRect(b.x - b.w / 2 - MM_OX, b.z - b.d / 2 - MM_OZ, b.w, b.d);
   g.fillStyle = '#c9a25a';
   for (const lm of LAYOUT.landmarks) for (const q of lm.solids) g.fillRect(q[0] - MM_OX, q[1] - MM_OZ, q[2] - q[0], q[3] - q[1]);
-  g.fillStyle = '#3f8f5a'; g.fillRect(BEACH_X0 - MM_OX, -HALF - MM_OZ, WATER_X - BEACH_X0, MAX + HALF * 2);
+  g.fillStyle = '#3f8f5a'; g.fillRect(BEACH_X0 - MM_OX, RN1 - MM_OZ, WATER_X - BEACH_X0, RS0 - RN1);
   g.fillStyle = '#b5543c'; g.fillRect(BEACH_X0 + 12 - MM_OX, -HALF - MM_OZ, 4, MAX + HALF * 2);
   g.fillStyle = '#1d5a8a'; g.fillRect(WATER_X - MM_OX, 0, FAR_X - WATER_X, mmBase.height);
   g.fillStyle = '#9a96a6'; g.fillRect(BEACH_X0 - MM_OX, BRIDGE_Z - 5 - MM_OZ, FAR_X + 34 - BEACH_X0, 10);
@@ -3313,12 +3369,14 @@ function drawBigMap() {
   // 지명
   { const [x, y] = worldToMap((WATER_X + FAR_X) / 2, MAX * 0.15); label('한강', x, y, '#9fd8ff', fs * 1.6); }
   { const [x, y] = worldToMap(FAR_X + 18, MAX * 0.75); label('강남', x, y, '#c9c2d6', fs * 1.2); }
+  for (const [lx, lz] of [[(RW0 + RW1) / 2, MAX * 0.5], [MAX * 0.4, (RN0 + RN1) / 2], [MAX * 0.4, (RS0 + RS1) / 2]]) { const [x, y] = worldToMap(lx, lz); label('샛강', x, y, '#9fd8ff', fs * 1.3); }
   { const [x, y] = worldToMap((WATER_X + FAR_X) / 2, BRIDGE_Z - 14); label('잠수교 · 반포대교', x, y, '#ffd23f'); }
   for (const lm of LAYOUT.landmarks) { const [x, y] = worldToMap(lm.cx, lm.cz); label(lm.label, x, y, '#ffd23f', fs * 1.1); }
   // 가게
   for (const sh of SHOPS) if (shopUnlocked(sh)) pin(sh.x, sh.z, sh.color, sh.letter, 6 * dpr);
   for (const q of remotes.values()) { const [x, y] = pin(q.x, q.z, q.coat, '', 6 * dpr); label(remoteName(q), x, y - 16 * dpr, q.coat); }
   for (const dz of BOAT_DOCKS) pin(WATER_X + 1, dz, '#2de2e6', '배', 6 * dpr);
+  pin(RW1 - 1, WEST_DOCK, '#2de2e6', '배', 6 * dpr);
   // 무기 (아직 없는 것만)
   for (const p of pickups) if (p.kind === 'weapon' && !WEAPONS.find(w => w.id === p.wid).owned) {
     const [x, y] = worldToMap(p.x, p.z); const d = 6 * dpr;
@@ -3705,8 +3763,11 @@ function carPhysics(c, dt) {
   c.fs = c.vel.x * fx + c.vel.y * fz;
 }
 // ---- 한강 보트: 물 위에서만 움직인다
+const WEST_DOCK = MAX / 2 + 24;
 const BOAT_DOCKS = [BRIDGE_Z - 72, BRIDGE_Z + 72].filter(z => z > -B * 2 && z < MAX + B * 2);
 function isWaterAt(x, z, r) {
+  if (Math.abs(z - WEST_DOCK) < 1.6 + r && x > RW1 - 6.2 - r && x < RW1 + 1) return false;
+  if (inRing(x, z, r + 0.6) && !(x > WATER_X - 0.5 && x < FAR_X && Math.abs(z - BRIDGE_Z) < 8.5 + r)) return true;
   if (x - r < WATER_X + 0.6 || x + r > FAR_X - 0.6 || Math.abs(z - BRIDGE_Z) < 8.5 + r || z < -B * 3 + 4 || z > MAX + B * 3 - 4) return false;
   for (const dz of BOAT_DOCKS) if (Math.abs(z - dz) < 1.6 + r && x < WATER_X + 6.2 + r) return false;
   return true;
@@ -3736,13 +3797,21 @@ function boatPose(c, dt) {   // 물에 뜬 자세 + 물살
     particles.push({ m, vx: lx * sd * 1.6 - fx * 1.2, vy: 1.2, vz: lz * sd * 1.6 - fz * 1.2, life: 0.9, max: 0.9, size: 0.45, grav: 4 });
   }
 }
+function shoreNear(x, z) {   // 배에서 내릴 가장 가까운 물가
+  for (let d = 2; d <= 9; d += 0.5) for (let k = 0; k < 24; k++) {
+    const a = k / 24 * TAU, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+    if (inSwimZone(px, pz)) continue;
+    const b = pointInBox(px, pz); if (b && b.tag !== 'sea') continue;
+    return { x: px, z: pz };
+  }
+  return null;
+}
 function boatExit(c) {
   if (Math.abs(c.fs) > 3) { say('보트를 먼저 세우자.'); return false; }
-  let x;
-  if (c.pos.x < WATER_X + 8) x = WATER_X - 1.6; else if (c.pos.x > FAR_X - 8) x = FAR_X + 1.8;
-  else { say('물가에 바짝 대야 내릴 수 있다.'); return false; }
+  const sp = shoreNear(c.pos.x, c.pos.y);
+  if (!sp) { say('물가에 바짝 대야 내릴 수 있다.'); return false; }
   hornOff(); c.driver = null; c.throttle = 0; c.steer = 0;
-  player.inCar = null; player.pos.set(x, c.pos.y); resolveCircle(player.pos, 0.5); player.h = c.pos.x < WATER_X + 8 ? -Math.PI / 2 : Math.PI / 2;
+  player.inCar = null; player.pos.set(sp.x, sp.z); resolveSkip = 'sea'; resolveCircle(player.pos, 0.5); resolveSkip = null; player.h = Math.atan2(sp.x - c.pos.x, sp.z - c.pos.y);
   player.mesh.g.visible = true; sfx('door'); return true;
 }
 function crashDamage(c, impact, x, z) {
@@ -4744,7 +4813,7 @@ function exitCar(force) {
   if (!force && Math.abs(c.fs) > 9) return;
   const lx = Math.cos(c.h), lz = -Math.sin(c.h);
   player.pos.set(c.pos.x + lx * 2.4, c.pos.y + lz * 2.4);
-  if (c.boat) player.pos.set(c.pos.x < (WATER_X + FAR_X) / 2 ? WATER_X - 1.6 : FAR_X + 1.8, c.pos.y);   // 보트: 가까운 물가로
+  if (c.boat) { const sp = shoreNear(c.pos.x, c.pos.y); player.pos.set(sp ? sp.x : c.pos.x, sp ? sp.z : c.pos.y); }   // 보트: 가까운 물가로 (없으면 헤엄)
   resolveCircle(player.pos, 0.5);
   player.h = c.h; c.driver = null; c.throttle = 0; c.steer = 0; c.handbrake = false;
   player.inCar = null; player.mesh.g.visible = true; sfx('door');
@@ -4772,6 +4841,8 @@ function aimAngle() {
 }
 // ---- 수영: 한강에 걸어 들어가면 헤엄친다
 function inSwimZone(x, z) {
+  if (Math.abs(z - WEST_DOCK) < 1.5 && x > RW1 - 6 && x < RW1 + 1) return false;   // 샛강 선착장 위
+  if (inRing(x, z, -0.3)) return true;
   if (x < WATER_X - 0.3 || x > FAR_X + 0.3 || Math.abs(z - BRIDGE_Z) < 5) return false;
   for (const dz of BOAT_DOCKS) if (Math.abs(z - dz) < 1.5 && x < WATER_X + 6) return false;   // 선착장 위
   return true;
@@ -6839,6 +6910,15 @@ for (const dz of BOAT_DOCKS) {
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshBasicMaterial({ map: signTex('한강 보트', '#2de2e6', false) })); sg.position.set(WATER_X - 1.2, 2.2, dz); sg.rotation.y = -Math.PI / 2; scene.add(sg);
   mk(box(0.12, 2, 0.12), M('#5d626b'), WATER_X - 1.2, 1, dz);
   for (const [sz, col] of [[4.8, '#2b5fd9'], [-4.8, '#e84a5f']]) { const b = createCar('boat', col, WATER_X + 2.6, dz + sz, 0); b.parked = true; b.health = 120; b.engineOn = false; }
+}
+// 샛강 보트 선착장 (서쪽)
+{
+  const dz = WEST_DOCK;
+  flat(7.5, 0.25, 3, M('#8a6a4a'), RW1 - 2.2, 0.05, dz);
+  for (const x of [RW1, RW1 - 2.5, RW1 - 5]) for (const s2 of [-1, 1]) mk(box(0.25, 1.4, 0.25), M('#5a4632'), x, -0.4, dz + s2 * 1.4, scene, false);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.8), new THREE.MeshBasicMaterial({ map: signTex('샛강 보트', '#2de2e6', false) })); sg.position.set(RW1 + 1.2, 2.2, dz); sg.rotation.y = Math.PI / 2; scene.add(sg);
+  mk(box(0.12, 2, 0.12), M('#5d626b'), RW1 + 1.2, 1, dz);
+  for (const [sz, col] of [[4.8, '#2fa36b'], [-4.8, '#ffd23f']]) { const b = createCar('boat', col, RW1 - 2.6, dz + sz, sz > 0 ? 0 : Math.PI); b.parked = true; b.health = 120; b.engineOn = false; }
 }
 player.pos.set(S.safehouse.x, S.safehouse.z - 1);
 for (let k = 0; k < 26; k++) spawnTraffic(null);
